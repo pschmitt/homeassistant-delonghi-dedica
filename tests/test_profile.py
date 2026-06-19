@@ -120,6 +120,22 @@ class TestProfileClassification(unittest.TestCase):
             ("steam_or_hot_water", "sustained_heating"),
         )
 
+    def test_cold_heatup_with_maintenance_tail(self) -> None:
+        # Real cold De'Longhi Dedica start: ~15 s solid >1 kW plateau, but the PID
+        # maintenance tail adds a few transitions. The long plateau must win — a
+        # pump-chopped brew can't sustain >1 kW this long.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS,
+                duration_s=31.0,
+                energy_wh=7.34,
+                max_power_w=1361.0,
+                transitions=4,
+                max_high_run_s=15.0,
+            ),
+            ("steam_or_hot_water", "sustained_heating"),
+        )
+
     def test_too_short_is_ignored(self) -> None:
         self.assertEqual(
             classify_cycle(

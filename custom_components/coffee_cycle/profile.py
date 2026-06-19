@@ -42,11 +42,11 @@ def classify_cycle(
     if max_power_w < thresholds.flush_max_power_w:
         return "steam_or_hot_water", "no_heater"
 
-    # Heat-up / steam: a sustained heating plateau, not interrupted by the pump.
-    if (
-        max_high_run_s >= thresholds.sustained_heat_run_seconds
-        and transitions < thresholds.brew_min_transitions
-    ):
+    # Heat-up / steam: a sustained heating plateau. A brew's pump chops the heater
+    # every ~1-2 s, so it physically cannot hold >1 kW this long (observed brews
+    # max ~3 s; heat-ups / steam 6-15 s). This alone is decisive — independent of
+    # transitions, since a PID maintenance tail can add a few crossings to a heat-up.
+    if max_high_run_s >= thresholds.sustained_heat_run_seconds:
         return "steam_or_hot_water", "sustained_heating"
 
     # Duration gates only apply to brew-shaped candidates.
