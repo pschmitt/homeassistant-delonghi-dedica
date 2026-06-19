@@ -1,0 +1,84 @@
+{
+  "title": "Coffee Cycle",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Coffee Cycle",
+        "description": "Choose the coffee machine power sensor. An energy sensor is optional but recommended for better classification.",
+        "data": {
+          "power_sensor": "Power sensor",
+          "energy_sensor": "Energy sensor"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Coffee Cycle",
+        "data": {
+          "power_sensor": "Power sensor",
+          "energy_sensor": "Energy sensor"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This power sensor is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Coffee Cycle detection settings",
+        "description": "Tune the power profile used to classify brew cycles and ignore steam/hot-water sessions.",
+        "data": {
+          "start_threshold_w": "Start threshold",
+          "idle_threshold_w": "Idle threshold",
+          "start_confirm_seconds": "Start confirmation",
+          "idle_confirm_seconds": "Idle confirmation",
+          "cooldown_seconds": "Back-to-back cooldown",
+          "min_duration_seconds": "Minimum brew duration",
+          "max_duration_seconds": "Maximum brew duration",
+          "min_energy_wh": "Minimum brew energy",
+          "max_energy_wh": "Maximum brew energy",
+          "signature_min_w": "Signature band minimum",
+          "signature_max_w": "Signature band maximum",
+          "signature_confirm_seconds": "Signature confirmation"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "brewing": {
+        "name": "Brewing"
+      }
+    },
+    "sensor": {
+      "state": {
+        "name": "State"
+      },
+      "last_classification": {
+        "name": "Last classification"
+      },
+      "last_duration": {
+        "name": "Last duration"
+      },
+      "last_energy": {
+        "name": "Last energy"
+      },
+      "coffees_today": {
+        "name": "Coffees today"
+      },
+      "total_brews": {
+        "name": "Total brews"
+      }
+    }
+  },
+  "issues": {
+    "power_sensor_not_found": {
+      "title": "Coffee Cycle power sensor is missing",
+      "description": "The configured power sensor `{power_sensor}` no longer exists. Reconfigure Coffee Cycle and choose the current coffee machine power sensor."
+    },
+    "energy_sensor_not_found": {
+      "title": "Coffee Cycle energy sensor is missing",
+      "description": "The configured energy sensor `{energy_sensor}` no longer exists. Reconfigure Coffee Cycle or clear the energy sensor field."
+    }
+  }
+}

@@ -1,0 +1,114 @@
+"""Binary sensors for Coffee Cycle."""
+
+from __future__ import annotations
+
+from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
+from .entity import CoffeeCycleEntity
+from .models import CycleResult
+from .tracker import CoffeeCycleTracker
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities([BrewingBinarySensor(tracker)])
+
+
+class BrewingBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
+    """Whether a coffee cycle is currently active."""
+
+    _attr_translation_key = "brewing"
+    _attr_icon = "mdi:coffee-maker"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_brewing"
+
+    async def async_added_to_hass(self) -> None:
+        await self._async_restore_tracker()
+        await super().async_added_to_hass()
+
+    async def _async_restore_tracker(self) -> None:
+        last_state = await self.async_get_last_state()
+        if last_state is None:
+            return
+        attrs = last_state.attributes
+        last_result = _restore_result(attrs)
+        self.tracker.restore_state(
+            active=last_state.state == "on",
+            started_at=dt_util.parse_datetime(attrs["started_at"]) if attrs.get("started_at") else None,
+            start_energy_kwh=float(attrs["start_energy_kwh"]) if attrs.get("start_energy_kwh") is not None else None,
+            signature_seen=bool(attrs.get("signature_seen", False)),
+            max_power_w=float(attrs.get("max_power_w", 0.0)),
+            today_count=int(attrs.get("today_count", 0)),
+            total_brews=int(attrs.get("total_brews", 0)),
+            today=attrs.get("today"),
+            last_result=last_result,
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return self.tracker.active
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        result = self.tracker.last_result
+        attrs = {
+            "power_w": self.tracker.current_power_w,
+            "started_at": self.tracker.started_at.isoformat() if self.tracker.started_at else None,
+            "start_energy_kwh": self.tracker.start_energy_kwh,
+            "duration_s": self.tracker.current_duration_s,
+            "energy_wh": self.tracker.current_energy_wh,
+            "signature_seen": self.tracker.signature_seen,
+            "max_power_w": self.tracker.max_power_w,
+            "in_cooldown": self.tracker.in_cooldown,
+            "cooldown_until": self.tracker.cooldown_until.isoformat() if self.tracker.cooldown_until else None,
+            "today": self.tracker.today.isoformat(),
+            "today_count": self.tracker.today_count,
+            "total_brews": self.tracker.total_brews,
+        }
+        if result is not None:
+            attrs.update(_result_attrs(result))
+        return attrs
+
+
+def _result_attrs(result: CycleResult) -> dict:
+    return {
+        "last_classification": result.classification,
+        "last_reason": result.reason,
+        "last_started_at": result.started_at.isoformat(),
+        "last_ended_at": result.ended_at.isoformat(),
+        "last_duration_s": result.duration_s,
+        "last_energy_wh": result.energy_wh,
+        "last_max_power_w": result.max_power_w,
+        "last_signature_seen": result.signature_seen,
+    }
+
+
+def _restore_result(attrs: dict) -> CycleResult | None:
+    if not attrs.get("last_classification"):
+        return None
+    started = dt_util.parse_datetime(attrs.get("last_started_at"))
+    ended = dt_util.parse_datetime(attrs.get("last_ended_at"))
+    if started is None or ended is None:
+        return None
+    return CycleResult(
+        classification=str(attrs.get("last_classification")),
+        started_at=started,
+        ended_at=ended,
+        duration_s=float(attrs.get("last_duration_s", 0.0)),
+        energy_wh=float(attrs["last_energy_wh"]) if attrs.get("last_energy_wh") is not None else None,
+        max_power_w=float(attrs.get("last_max_power_w", 0.0)),
+        signature_seen=bool(attrs.get("last_signature_seen", False)),
+        reason=str(attrs.get("last_reason", "")),
+    )

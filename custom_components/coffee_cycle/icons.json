@@ -1,0 +1,16 @@
+{
+  "integration": "mdi:coffee-maker",
+  "entity": {
+    "binary_sensor": {
+      "brewing": "mdi:coffee-maker"
+    },
+    "sensor": {
+      "state": "mdi:coffee-maker-check",
+      "last_classification": "mdi:tag-outline",
+      "last_duration": "mdi:timer-outline",
+      "last_energy": "mdi:lightning-bolt-outline",
+      "coffees_today": "mdi:coffee-to-go",
+      "total_brews": "mdi:counter"
+    }
+  }
+}

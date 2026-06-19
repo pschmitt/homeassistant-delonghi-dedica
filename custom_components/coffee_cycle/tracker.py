@@ -1,0 +1,408 @@
+"""Coffee-machine cycle detector."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import datetime, timedelta
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.helpers.event import async_track_state_change_event, async_call_later
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    CONF_COOLDOWN_SECONDS,
+    CONF_ENERGY_SENSOR,
+    CONF_IDLE_CONFIRM_SECONDS,
+    CONF_IDLE_THRESHOLD_W,
+    CONF_MAX_DURATION_SECONDS,
+    CONF_MAX_ENERGY_WH,
+    CONF_MIN_DURATION_SECONDS,
+    CONF_MIN_ENERGY_WH,
+    CONF_POWER_SENSOR,
+    CONF_SIGNATURE_CONFIRM_SECONDS,
+    CONF_SIGNATURE_MAX_W,
+    CONF_SIGNATURE_MIN_W,
+    CONF_START_CONFIRM_SECONDS,
+    CONF_START_THRESHOLD_W,
+    DEFAULT_COOLDOWN_SECONDS,
+    DEFAULT_IDLE_CONFIRM_SECONDS,
+    DEFAULT_IDLE_THRESHOLD_W,
+    DEFAULT_MAX_DURATION_SECONDS,
+    DEFAULT_MAX_ENERGY_WH,
+    DEFAULT_MIN_DURATION_SECONDS,
+    DEFAULT_MIN_ENERGY_WH,
+    DEFAULT_SIGNATURE_CONFIRM_SECONDS,
+    DEFAULT_SIGNATURE_MAX_W,
+    DEFAULT_SIGNATURE_MIN_W,
+    DEFAULT_START_CONFIRM_SECONDS,
+    DEFAULT_START_THRESHOLD_W,
+)
+from .models import CycleResult, Thresholds
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class CoffeeCycleTracker:
+    """Event-driven coffee cycle detector.
+
+    The detector treats high power as a candidate session, but only counts a
+    session as a brew if it later shows the configured low-power modulation
+    signature and ends within plausible duration/energy limits.
+    """
+
+    def __init__(self, hass: HomeAssistant, config_entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.config_entry = config_entry
+
+        self.active = False
+        self.started_at: datetime | None = None
+        self.ended_at: datetime | None = None
+        self.last_result: CycleResult | None = None
+        self.today_count = 0
+        self.total_brews = 0
+        self.today = dt_util.now().date()
+
+        self.start_energy_kwh: float | None = None
+        self.max_power_w = 0.0
+        self.signature_seen = False
+        self.current_power_w: float | None = None
+
+        self._listeners: list[Callable[[], None]] = []
+        self._unsubs: list[Callable[[], None]] = []
+        self._start_cancel: Callable[[], None] | None = None
+        self._idle_cancel: Callable[[], None] | None = None
+        self._signature_cancel: Callable[[], None] | None = None
+        self._cooldown_until: datetime | None = None
+
+    @property
+    def thresholds(self) -> Thresholds:
+        """Return runtime thresholds from options."""
+        opt = self.config_entry.options
+        return Thresholds(
+            start_threshold_w=float(opt.get(CONF_START_THRESHOLD_W, DEFAULT_START_THRESHOLD_W)),
+            idle_threshold_w=float(opt.get(CONF_IDLE_THRESHOLD_W, DEFAULT_IDLE_THRESHOLD_W)),
+            start_confirm_seconds=float(opt.get(CONF_START_CONFIRM_SECONDS, DEFAULT_START_CONFIRM_SECONDS)),
+            idle_confirm_seconds=float(opt.get(CONF_IDLE_CONFIRM_SECONDS, DEFAULT_IDLE_CONFIRM_SECONDS)),
+            cooldown_seconds=float(opt.get(CONF_COOLDOWN_SECONDS, DEFAULT_COOLDOWN_SECONDS)),
+            min_duration_seconds=float(opt.get(CONF_MIN_DURATION_SECONDS, DEFAULT_MIN_DURATION_SECONDS)),
+            max_duration_seconds=float(opt.get(CONF_MAX_DURATION_SECONDS, DEFAULT_MAX_DURATION_SECONDS)),
+            min_energy_wh=float(opt.get(CONF_MIN_ENERGY_WH, DEFAULT_MIN_ENERGY_WH)),
+            max_energy_wh=float(opt.get(CONF_MAX_ENERGY_WH, DEFAULT_MAX_ENERGY_WH)),
+            signature_min_w=float(opt.get(CONF_SIGNATURE_MIN_W, DEFAULT_SIGNATURE_MIN_W)),
+            signature_max_w=float(opt.get(CONF_SIGNATURE_MAX_W, DEFAULT_SIGNATURE_MAX_W)),
+            signature_confirm_seconds=float(opt.get(CONF_SIGNATURE_CONFIRM_SECONDS, DEFAULT_SIGNATURE_CONFIRM_SECONDS)),
+        )
+
+    @property
+    def in_cooldown(self) -> bool:
+        return self._cooldown_until is not None and dt_util.utcnow() < self._cooldown_until
+
+    @property
+    def cooldown_until(self) -> datetime | None:
+        return self._cooldown_until
+
+    @property
+    def current_duration_s(self) -> float | None:
+        if not self.active or self.started_at is None:
+            return None
+        return (dt_util.utcnow() - self.started_at).total_seconds()
+
+    @property
+    def current_energy_wh(self) -> float | None:
+        if not self.active:
+            return None
+        return self._energy_delta_wh()
+
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.append(listener)
+
+        @callback
+        def _remove() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
+        return _remove
+
+    @callback
+    def _async_notify(self) -> None:
+        self._roll_today()
+        for listener in self._listeners:
+            listener()
+
+    async def async_start(self) -> None:
+        """Start watching the configured power sensor."""
+        power_sensor = self.config_entry.data[CONF_POWER_SENSOR]
+        energy_sensor = self.config_entry.data.get(CONF_ENERGY_SENSOR)
+        entities = [power_sensor]
+        if energy_sensor:
+            entities.append(energy_sensor)
+
+        current = self.hass.states.get(power_sensor)
+        if current is not None:
+            self.current_power_w = _as_float(current)
+
+        self._unsubs.append(
+            async_track_state_change_event(self.hass, entities, self._async_state_changed)
+        )
+        self._evaluate_power(self.current_power_w)
+
+    @callback
+    def async_stop(self) -> None:
+        """Stop listeners and timers."""
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs.clear()
+        self._cancel_all_timers()
+
+    @callback
+    def _async_state_changed(self, event: Event) -> None:
+        new_state: State | None = event.data.get("new_state")
+        if new_state is None:
+            return
+        if new_state.entity_id == self.config_entry.data[CONF_POWER_SENSOR]:
+            self.current_power_w = _as_float(new_state)
+            self._evaluate_power(self.current_power_w)
+        self._async_notify()
+
+    @callback
+    def _evaluate_power(self, power: float | None) -> None:
+        if power is None:
+            return
+
+        th = self.thresholds
+        self.max_power_w = max(self.max_power_w, power) if self.active else self.max_power_w
+
+        if self.active:
+            if th.signature_min_w <= power <= th.signature_max_w:
+                self._schedule_signature()
+            else:
+                self._cancel_signature_timer()
+
+            if power < th.idle_threshold_w:
+                self._schedule_idle_finish()
+            else:
+                self._cancel_idle_timer()
+            return
+
+        if self.in_cooldown:
+            self._cancel_start_timer()
+            return
+
+        if power >= th.start_threshold_w:
+            self._schedule_start()
+        else:
+            self._cancel_start_timer()
+
+    @callback
+    def _schedule_start(self) -> None:
+        if self._start_cancel is not None:
+            return
+        delay = self.thresholds.start_confirm_seconds
+        self._start_cancel = async_call_later(self.hass, delay, self._async_confirm_start)
+
+    @callback
+    def _async_confirm_start(self, _now) -> None:
+        self._start_cancel = None
+        power = self.current_power_w
+        if power is None or power < self.thresholds.start_threshold_w or self.active:
+            return
+        self._start_cycle()
+
+    @callback
+    def _start_cycle(self) -> None:
+        now = dt_util.utcnow()
+        self.active = True
+        self.started_at = now
+        self.ended_at = None
+        self.signature_seen = False
+        self.max_power_w = float(self.current_power_w or 0.0)
+        self.start_energy_kwh = self._energy_kwh()
+        self._cooldown_until = None
+        _LOGGER.info("Coffee cycle started at %.1f W", self.max_power_w)
+        self._async_notify()
+
+    @callback
+    def _schedule_signature(self) -> None:
+        if self.signature_seen or self._signature_cancel is not None:
+            return
+        self._signature_cancel = async_call_later(
+            self.hass,
+            self.thresholds.signature_confirm_seconds,
+            self._async_confirm_signature,
+        )
+
+    @callback
+    def _async_confirm_signature(self, _now) -> None:
+        self._signature_cancel = None
+        power = self.current_power_w
+        th = self.thresholds
+        if self.active and power is not None and th.signature_min_w <= power <= th.signature_max_w:
+            self.signature_seen = True
+            _LOGGER.debug("Coffee brew signature detected at %.1f W", power)
+            self._async_notify()
+
+    @callback
+    def _schedule_idle_finish(self) -> None:
+        if self._idle_cancel is not None:
+            return
+        self._idle_cancel = async_call_later(
+            self.hass,
+            self.thresholds.idle_confirm_seconds,
+            self._async_confirm_idle,
+        )
+
+    @callback
+    def _async_confirm_idle(self, _now) -> None:
+        self._idle_cancel = None
+        power = self.current_power_w
+        if not self.active or power is None or power >= self.thresholds.idle_threshold_w:
+            return
+        self._finish_cycle()
+
+    @callback
+    def _finish_cycle(self) -> None:
+        if self.started_at is None:
+            self.active = False
+            return
+
+        ended_at = dt_util.utcnow()
+        duration_s = (ended_at - self.started_at).total_seconds()
+        energy_wh = self._energy_delta_wh()
+        classification, reason = self._classify(duration_s, energy_wh)
+
+        self.last_result = CycleResult(
+            classification=classification,
+            started_at=self.started_at,
+            ended_at=ended_at,
+            duration_s=duration_s,
+            energy_wh=energy_wh,
+            max_power_w=self.max_power_w,
+            signature_seen=self.signature_seen,
+            reason=reason,
+        )
+        self.active = False
+        self.ended_at = ended_at
+        self._cancel_all_timers()
+        self._cooldown_until = ended_at + timedelta(seconds=self.thresholds.cooldown_seconds)
+
+        if classification == "brew":
+            self._roll_today()
+            self.today_count += 1
+            self.total_brews += 1
+
+        _LOGGER.info(
+            "Coffee cycle finished: %s (%s, %.0fs, %sWh)",
+            classification,
+            reason,
+            duration_s,
+            f"{energy_wh:.2f}" if energy_wh is not None else "unknown",
+        )
+        self._async_notify()
+
+        # If a legitimate back-to-back brew starts during cooldown and remains
+        # high through cooldown expiry, start it explicitly; state triggers do
+        # not re-fire while already above threshold.
+        async_call_later(self.hass, self.thresholds.cooldown_seconds, self._async_recheck_after_cooldown)
+
+    @callback
+    def _async_recheck_after_cooldown(self, _now) -> None:
+        self._cooldown_until = None
+        if not self.active:
+            self._evaluate_power(self.current_power_w)
+        self._async_notify()
+
+    def _classify(self, duration_s: float, energy_wh: float | None) -> tuple[str, str]:
+        th = self.thresholds
+        if duration_s < th.min_duration_seconds:
+            return "ignored", "too_short"
+        if duration_s > th.max_duration_seconds:
+            return "ignored", "too_long"
+        if not self.signature_seen:
+            return "steam_or_hot_water", "missing_brew_signature"
+        if energy_wh is not None:
+            if energy_wh < th.min_energy_wh:
+                return "ignored", "energy_too_low"
+            if energy_wh > th.max_energy_wh:
+                return "steam_or_hot_water", "energy_too_high"
+        return "brew", "matched_profile"
+
+    def _energy_kwh(self) -> float | None:
+        entity_id = self.config_entry.data.get(CONF_ENERGY_SENSOR)
+        if not entity_id:
+            return None
+        return _as_float(self.hass.states.get(entity_id))
+
+    def _energy_delta_wh(self) -> float | None:
+        start = self.start_energy_kwh
+        current = self._energy_kwh()
+        if start is None or current is None:
+            return None
+        return max(0.0, (current - start) * 1000)
+
+    @callback
+    def _roll_today(self) -> None:
+        today = dt_util.now().date()
+        if today != self.today:
+            self.today = today
+            self.today_count = 0
+
+    @callback
+    def _cancel_all_timers(self) -> None:
+        self._cancel_start_timer()
+        self._cancel_idle_timer()
+        self._cancel_signature_timer()
+
+    @callback
+    def _cancel_start_timer(self) -> None:
+        if self._start_cancel is not None:
+            self._start_cancel()
+            self._start_cancel = None
+
+    @callback
+    def _cancel_idle_timer(self) -> None:
+        if self._idle_cancel is not None:
+            self._idle_cancel()
+            self._idle_cancel = None
+
+    @callback
+    def _cancel_signature_timer(self) -> None:
+        if self._signature_cancel is not None:
+            self._signature_cancel()
+            self._signature_cancel = None
+
+    def restore_state(
+        self,
+        *,
+        active: bool,
+        started_at: datetime | None,
+        start_energy_kwh: float | None,
+        signature_seen: bool,
+        max_power_w: float,
+        today_count: int,
+        total_brews: int,
+        today: str | None,
+        last_result: CycleResult | None,
+    ) -> None:
+        """Restore tracker state from entity attributes."""
+        self.active = active
+        self.started_at = started_at
+        self.start_energy_kwh = start_energy_kwh
+        self.signature_seen = signature_seen
+        self.max_power_w = max_power_w
+        self.today_count = today_count
+        self.total_brews = total_brews
+        if today:
+            self.today = datetime.fromisoformat(today).date()
+        self.last_result = last_result
+
+
+def _as_float(state: State | None) -> float | None:
+    if state is None or state.state in ("unknown", "unavailable"):
+        return None
+    try:
+        return float(state.state)
+    except (TypeError, ValueError):
+        return None
