@@ -33,6 +33,8 @@ async def async_get_config_entry_diagnostics(
             "current_duration_s": tracker.current_duration_s,
             "current_energy_wh": tracker.current_energy_wh,
             "signature_seen": tracker.signature_seen,
+            "signature_seconds": tracker.signature_seconds,
+            "signature_started_after_s": tracker.signature_started_after_s,
             "max_power_w": tracker.max_power_w,
             "in_cooldown": tracker.in_cooldown,
             "cooldown_until": tracker.cooldown_until.isoformat() if tracker.cooldown_until else None,
@@ -47,6 +49,8 @@ async def async_get_config_entry_diagnostics(
                 "energy_wh": result.energy_wh,
                 "max_power_w": result.max_power_w,
                 "signature_seen": result.signature_seen,
+                "signature_seconds": result.signature_seconds,
+                "signature_started_after_s": result.signature_started_after_s,
             },
         },
     }

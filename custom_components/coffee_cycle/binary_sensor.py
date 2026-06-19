@@ -28,11 +28,13 @@ class BrewingBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
     """Whether a coffee cycle is currently active."""
 
     _attr_translation_key = "brewing"
+    _attr_name = "Brewing"
     _attr_icon = "mdi:coffee-maker"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_brewing"
+        self._attr_suggested_object_id = "coffee_cycle_brewing"
 
     async def async_added_to_hass(self) -> None:
         await self._async_restore_tracker()
@@ -50,6 +52,10 @@ class BrewingBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             start_energy_kwh=float(attrs["start_energy_kwh"]) if attrs.get("start_energy_kwh") is not None else None,
             signature_seen=bool(attrs.get("signature_seen", False)),
             max_power_w=float(attrs.get("max_power_w", 0.0)),
+            signature_seconds=float(attrs.get("signature_seconds", 0.0)),
+            signature_started_after_s=float(attrs["signature_started_after_s"])
+            if attrs.get("signature_started_after_s") is not None
+            else None,
             today_count=int(attrs.get("today_count", 0)),
             total_brews=int(attrs.get("total_brews", 0)),
             today=attrs.get("today"),
@@ -70,6 +76,8 @@ class BrewingBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             "duration_s": self.tracker.current_duration_s,
             "energy_wh": self.tracker.current_energy_wh,
             "signature_seen": self.tracker.signature_seen,
+            "signature_seconds": self.tracker.signature_seconds,
+            "signature_started_after_s": self.tracker.signature_started_after_s,
             "max_power_w": self.tracker.max_power_w,
             "in_cooldown": self.tracker.in_cooldown,
             "cooldown_until": self.tracker.cooldown_until.isoformat() if self.tracker.cooldown_until else None,
@@ -92,6 +100,8 @@ def _result_attrs(result: CycleResult) -> dict:
         "last_energy_wh": result.energy_wh,
         "last_max_power_w": result.max_power_w,
         "last_signature_seen": result.signature_seen,
+        "last_signature_seconds": result.signature_seconds,
+        "last_signature_started_after_s": result.signature_started_after_s,
     }
 
 
@@ -110,5 +120,9 @@ def _restore_result(attrs: dict) -> CycleResult | None:
         energy_wh=float(attrs["last_energy_wh"]) if attrs.get("last_energy_wh") is not None else None,
         max_power_w=float(attrs.get("last_max_power_w", 0.0)),
         signature_seen=bool(attrs.get("last_signature_seen", False)),
+        signature_seconds=float(attrs.get("last_signature_seconds", 0.0)),
+        signature_started_after_s=float(attrs["last_signature_started_after_s"])
+        if attrs.get("last_signature_started_after_s") is not None
+        else None,
         reason=str(attrs.get("last_reason", "")),
     )

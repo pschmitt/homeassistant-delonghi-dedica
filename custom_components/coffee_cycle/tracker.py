@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, State, callback
@@ -18,8 +18,10 @@ from .const import (
     CONF_IDLE_THRESHOLD_W,
     CONF_MAX_DURATION_SECONDS,
     CONF_MAX_ENERGY_WH,
+    CONF_MAX_SIGNATURE_START_SECONDS,
     CONF_MIN_DURATION_SECONDS,
     CONF_MIN_ENERGY_WH,
+    CONF_MIN_SIGNATURE_SECONDS,
     CONF_POWER_SENSOR,
     CONF_SIGNATURE_CONFIRM_SECONDS,
     CONF_SIGNATURE_MAX_W,
@@ -31,8 +33,10 @@ from .const import (
     DEFAULT_IDLE_THRESHOLD_W,
     DEFAULT_MAX_DURATION_SECONDS,
     DEFAULT_MAX_ENERGY_WH,
+    DEFAULT_MAX_SIGNATURE_START_SECONDS,
     DEFAULT_MIN_DURATION_SECONDS,
     DEFAULT_MIN_ENERGY_WH,
+    DEFAULT_MIN_SIGNATURE_SECONDS,
     DEFAULT_SIGNATURE_CONFIRM_SECONDS,
     DEFAULT_SIGNATURE_MAX_W,
     DEFAULT_SIGNATURE_MIN_W,
@@ -67,6 +71,8 @@ class CoffeeCycleTracker:
         self.start_energy_kwh: float | None = None
         self.max_power_w = 0.0
         self.signature_seen = False
+        self.signature_seconds = 0.0
+        self.signature_started_after_s: float | None = None
         self.current_power_w: float | None = None
 
         self._listeners: list[Callable[[], None]] = []
@@ -75,6 +81,8 @@ class CoffeeCycleTracker:
         self._idle_cancel: Callable[[], None] | None = None
         self._signature_cancel: Callable[[], None] | None = None
         self._cooldown_until: datetime | None = None
+        self._last_power_changed_at: datetime | None = None
+        self._signature_band_started_at: datetime | None = None
 
     @property
     def thresholds(self) -> Thresholds:
@@ -93,6 +101,8 @@ class CoffeeCycleTracker:
             signature_min_w=float(opt.get(CONF_SIGNATURE_MIN_W, DEFAULT_SIGNATURE_MIN_W)),
             signature_max_w=float(opt.get(CONF_SIGNATURE_MAX_W, DEFAULT_SIGNATURE_MAX_W)),
             signature_confirm_seconds=float(opt.get(CONF_SIGNATURE_CONFIRM_SECONDS, DEFAULT_SIGNATURE_CONFIRM_SECONDS)),
+            min_signature_seconds=float(opt.get(CONF_MIN_SIGNATURE_SECONDS, DEFAULT_MIN_SIGNATURE_SECONDS)),
+            max_signature_start_seconds=float(opt.get(CONF_MAX_SIGNATURE_START_SECONDS, DEFAULT_MAX_SIGNATURE_START_SECONDS)),
         )
 
     @property
@@ -143,6 +153,7 @@ class CoffeeCycleTracker:
         current = self.hass.states.get(power_sensor)
         if current is not None:
             self.current_power_w = _as_float(current)
+            self._last_power_changed_at = _state_time(current)
 
         self._unsubs.append(
             async_track_state_change_event(self.hass, entities, self._async_state_changed)
@@ -163,7 +174,10 @@ class CoffeeCycleTracker:
         if new_state is None:
             return
         if new_state.entity_id == self.config_entry.data[CONF_POWER_SENSOR]:
+            now = _state_time(new_state)
+            self._record_power_interval(now)
             self.current_power_w = _as_float(new_state)
+            self._last_power_changed_at = now
             self._evaluate_power(self.current_power_w)
         self._async_notify()
 
@@ -177,8 +191,10 @@ class CoffeeCycleTracker:
 
         if self.active:
             if th.signature_min_w <= power <= th.signature_max_w:
+                self._mark_signature_band_entered()
                 self._schedule_signature()
             else:
+                self._record_signature_band_exit()
                 self._cancel_signature_timer()
 
             if power < th.idle_threshold_w:
@@ -218,8 +234,12 @@ class CoffeeCycleTracker:
         self.started_at = now
         self.ended_at = None
         self.signature_seen = False
+        self.signature_seconds = 0.0
+        self.signature_started_after_s = None
         self.max_power_w = float(self.current_power_w or 0.0)
         self.start_energy_kwh = self._energy_kwh()
+        self._last_power_changed_at = dt_util.utcnow()
+        self._signature_band_started_at = None
         self._cooldown_until = None
         _LOGGER.info("Coffee cycle started at %.1f W", self.max_power_w)
         self._async_notify()
@@ -241,8 +261,36 @@ class CoffeeCycleTracker:
         th = self.thresholds
         if self.active and power is not None and th.signature_min_w <= power <= th.signature_max_w:
             self.signature_seen = True
+            self._mark_signature_band_entered()
             _LOGGER.debug("Coffee brew signature detected at %.1f W", power)
             self._async_notify()
+
+    @callback
+    def _mark_signature_band_entered(self) -> None:
+        if self._signature_band_started_at is not None:
+            return
+        now = dt_util.utcnow()
+        self._signature_band_started_at = self._last_power_changed_at or now
+        if self.signature_started_after_s is None and self.started_at is not None:
+            self.signature_started_after_s = max(
+                0.0,
+                (self._signature_band_started_at - self.started_at).total_seconds(),
+            )
+
+    @callback
+    def _record_signature_band_exit(self) -> None:
+        if self._signature_band_started_at is None:
+            return
+        now = dt_util.utcnow()
+        self.signature_seconds += max(0.0, (now - self._signature_band_started_at).total_seconds())
+        self._signature_band_started_at = None
+
+    @callback
+    def _record_power_interval(self, now: datetime) -> None:
+        if self._signature_band_started_at is None:
+            return
+        self.signature_seconds += max(0.0, (now - self._signature_band_started_at).total_seconds())
+        self._signature_band_started_at = now
 
     @callback
     def _schedule_idle_finish(self) -> None:
@@ -269,6 +317,7 @@ class CoffeeCycleTracker:
             return
 
         ended_at = dt_util.utcnow()
+        self._record_signature_band_exit()
         duration_s = (ended_at - self.started_at).total_seconds()
         energy_wh = self._energy_delta_wh()
         classification, reason = self._classify(duration_s, energy_wh)
@@ -281,6 +330,8 @@ class CoffeeCycleTracker:
             energy_wh=energy_wh,
             max_power_w=self.max_power_w,
             signature_seen=self.signature_seen,
+            signature_seconds=self.signature_seconds,
+            signature_started_after_s=self.signature_started_after_s,
             reason=reason,
         )
         self.active = False
@@ -322,6 +373,10 @@ class CoffeeCycleTracker:
             return "ignored", "too_long"
         if not self.signature_seen:
             return "steam_or_hot_water", "missing_brew_signature"
+        if self.signature_started_after_s is not None and self.signature_started_after_s > th.max_signature_start_seconds:
+            return "steam_or_hot_water", "signature_too_late"
+        if self.signature_seconds < th.min_signature_seconds:
+            return "steam_or_hot_water", "signature_too_short"
         if energy_wh is not None:
             if energy_wh < th.min_energy_wh:
                 return "ignored", "energy_too_low"
@@ -381,6 +436,8 @@ class CoffeeCycleTracker:
         start_energy_kwh: float | None,
         signature_seen: bool,
         max_power_w: float,
+        signature_seconds: float,
+        signature_started_after_s: float | None,
         today_count: int,
         total_brews: int,
         today: str | None,
@@ -391,6 +448,8 @@ class CoffeeCycleTracker:
         self.started_at = started_at
         self.start_energy_kwh = start_energy_kwh
         self.signature_seen = signature_seen
+        self.signature_seconds = signature_seconds
+        self.signature_started_after_s = signature_started_after_s
         self.max_power_w = max_power_w
         self.today_count = today_count
         self.total_brews = total_brews
@@ -406,3 +465,11 @@ def _as_float(state: State | None) -> float | None:
         return float(state.state)
     except (TypeError, ValueError):
         return None
+
+
+def _state_time(state: State) -> datetime:
+    """Return the best timestamp for interval accounting."""
+    changed = state.last_changed
+    if changed.tzinfo is None:
+        return dt_util.as_utc(changed)
+    return changed.astimezone(UTC)

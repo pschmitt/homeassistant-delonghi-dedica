@@ -32,9 +32,11 @@ async def async_setup_entry(
 
 
 class _CoffeeSensor(CoffeeCycleEntity, SensorEntity):
-    def __init__(self, tracker: CoffeeCycleTracker, key: str) -> None:
+    def __init__(self, tracker: CoffeeCycleTracker, key: str, name: str) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_{key}"
+        self._attr_name = name
+        self._attr_suggested_object_id = f"coffee_cycle_{key}"
 
 
 class StateSensor(_CoffeeSensor):
@@ -42,7 +44,7 @@ class StateSensor(_CoffeeSensor):
     _attr_icon = "mdi:coffee-maker-check"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "state")
+        super().__init__(tracker, "state", "State")
 
     @property
     def native_value(self) -> str:
@@ -58,7 +60,7 @@ class LastClassificationSensor(_CoffeeSensor):
     _attr_icon = "mdi:tag-outline"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "last_classification")
+        super().__init__(tracker, "last_classification", "Last classification")
 
     @property
     def native_value(self) -> str | None:
@@ -69,7 +71,12 @@ class LastClassificationSensor(_CoffeeSensor):
         result = self.tracker.last_result
         if result is None:
             return {}
-        return {"reason": result.reason, "signature_seen": result.signature_seen}
+        return {
+            "reason": result.reason,
+            "signature_seen": result.signature_seen,
+            "signature_seconds": result.signature_seconds,
+            "signature_started_after_s": result.signature_started_after_s,
+        }
 
 
 class LastDurationSensor(_CoffeeSensor):
@@ -80,7 +87,7 @@ class LastDurationSensor(_CoffeeSensor):
     _attr_icon = "mdi:timer-outline"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "last_duration")
+        super().__init__(tracker, "last_duration", "Last duration")
 
     @property
     def native_value(self) -> float | None:
@@ -95,7 +102,7 @@ class LastEnergySensor(_CoffeeSensor):
     _attr_icon = "mdi:lightning-bolt-outline"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "last_energy")
+        super().__init__(tracker, "last_energy", "Last energy")
 
     @property
     def native_value(self) -> float | None:
@@ -109,7 +116,7 @@ class CoffeesTodaySensor(_CoffeeSensor):
     _attr_icon = "mdi:coffee-to-go"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "coffees_today")
+        super().__init__(tracker, "coffees_today", "Coffees today")
 
     @property
     def native_value(self) -> int:
@@ -122,7 +129,7 @@ class TotalBrewsSensor(_CoffeeSensor):
     _attr_icon = "mdi:counter"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "total_brews")
+        super().__init__(tracker, "total_brews", "Total brews")
 
     @property
     def native_value(self) -> int:

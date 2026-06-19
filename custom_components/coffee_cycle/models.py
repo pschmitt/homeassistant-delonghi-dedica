@@ -17,6 +17,8 @@ class CycleResult:
     energy_wh: float | None
     max_power_w: float
     signature_seen: bool
+    signature_seconds: float
+    signature_started_after_s: float | None
     reason: str
 
 
@@ -36,3 +38,5 @@ class Thresholds:
     signature_min_w: float
     signature_max_w: float
     signature_confirm_seconds: float
+    min_signature_seconds: float
+    max_signature_start_seconds: float

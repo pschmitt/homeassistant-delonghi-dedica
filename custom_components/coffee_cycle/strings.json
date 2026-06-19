@@ -39,7 +39,9 @@
           "max_energy_wh": "Maximum brew energy",
           "signature_min_w": "Signature band minimum",
           "signature_max_w": "Signature band maximum",
-          "signature_confirm_seconds": "Signature confirmation"
+          "signature_confirm_seconds": "Signature confirmation",
+          "min_signature_seconds": "Minimum extraction-band time",
+          "max_signature_start_seconds": "Latest extraction-band start"
         }
       }
     }
