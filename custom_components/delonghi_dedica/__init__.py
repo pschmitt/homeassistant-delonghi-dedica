@@ -1,4 +1,4 @@
-"""The Coffee Cycle integration."""
+"""The De'Longhi Dedica integration."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ SERVICE_RESET_COUNTERS_SCHEMA = vol.Schema(
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
-    """Set up Coffee Cycle services."""
+    """Set up De'Longhi Dedica services."""
     del config
     hass.data.setdefault(DOMAIN, {})
 
@@ -58,7 +58,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Coffee Cycle from a config entry."""
+    """Set up De'Longhi Dedica from a config entry."""
     tracker = CoffeeCycleTracker(hass, entry)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = tracker
 
@@ -71,7 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload Coffee Cycle."""
+    """Unload De'Longhi Dedica."""
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
     tracker.async_stop()
 

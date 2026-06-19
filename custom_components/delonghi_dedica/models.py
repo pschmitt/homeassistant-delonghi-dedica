@@ -1,4 +1,4 @@
-"""Models for Coffee Cycle."""
+"""Models for De'Longhi Dedica."""
 
 from __future__ import annotations
 

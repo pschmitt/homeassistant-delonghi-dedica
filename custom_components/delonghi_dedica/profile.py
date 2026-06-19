@@ -1,4 +1,4 @@
-"""Pure Coffee Cycle profile classification.
+"""Pure De'Longhi Dedica profile classification.
 
 Power-shape model (2026-06 redesign — see coffee_cycle_traces/README.md for the
 labeled traces this is based on). The old 30-300 W "extraction signature band"

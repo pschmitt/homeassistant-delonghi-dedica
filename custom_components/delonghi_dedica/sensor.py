@@ -1,4 +1,4 @@
-"""Sensors for Coffee Cycle."""
+"""Sensors for De'Longhi Dedica."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ class _CoffeeSensor(CoffeeCycleEntity, SensorEntity):
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_{key}"
         self._attr_name = name
-        self._attr_suggested_object_id = f"coffee_cycle_{key}"
+        self._attr_suggested_object_id = f"delonghi_dedica_{key}"
 
 
 class StateSensor(_CoffeeSensor):

@@ -1,10 +1,10 @@
 reset_counters:
   name: Reset counters
-  description: Reset Coffee Cycle brew counters for one entry or all entries.
+  description: Reset De'Longhi Dedica brew counters for one entry or all entries.
   fields:
     entry_id:
       name: Entry ID
-      description: Optional Coffee Cycle config entry ID. If omitted, all Coffee Cycle entries are reset.
+      description: Optional De'Longhi Dedica config entry ID. If omitted, all De'Longhi Dedica entries are reset.
       required: false
       selector:
         text:

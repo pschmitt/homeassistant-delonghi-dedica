@@ -1,0 +1,16 @@
+{
+  "domain": "delonghi_dedica",
+  "name": "De'Longhi Dedica",
+  "codeowners": [
+    "@pschmitt"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/pschmitt/homeassistant-delonghi-dedica",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/pschmitt/homeassistant-delonghi-dedica/issues",
+  "loggers": [
+    "custom_components.delonghi_dedica"
+  ],
+  "version": "0.1.0"
+}

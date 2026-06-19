@@ -1,4 +1,4 @@
-"""Binary sensors for Coffee Cycle."""
+"""Binary sensors for De'Longhi Dedica."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class BrewingBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_brewing"
-        self._attr_suggested_object_id = "coffee_cycle_brewing"
+        self._attr_suggested_object_id = "delonghi_dedica_brewing"
 
     async def async_added_to_hass(self) -> None:
         await self._async_restore_tracker()

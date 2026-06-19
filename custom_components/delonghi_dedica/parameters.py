@@ -55,7 +55,7 @@ def load_parameters() -> dict[str, float | int]:
         data = yaml.safe_load(_PATH.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as err:  # pragma: no cover - defensive
         _LOGGER.warning(
-            "Coffee Cycle: could not read %s (%s); using built-in defaults",
+            "De'Longhi Dedica: could not read %s (%s); using built-in defaults",
             _PATH.name,
             err,
         )

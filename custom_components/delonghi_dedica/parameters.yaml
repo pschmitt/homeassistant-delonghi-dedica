@@ -1,4 +1,4 @@
-# Coffee Cycle — tunable detection parameters
+# De'Longhi Dedica — tunable detection parameters
 # =================================================================
 # Single source of truth for the detector's thresholds. Edit here and restart
 # Home Assistant (or reload the integration) to retune — no code changes needed.

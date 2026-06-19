@@ -1,9 +1,9 @@
 {
-  "title": "Coffee Cycle",
+  "title": "De'Longhi Dedica",
   "config": {
     "step": {
       "user": {
-        "title": "Set up Coffee Cycle",
+        "title": "Set up De'Longhi Dedica",
         "description": "Choose the coffee machine power sensor. An energy sensor is optional but recommended for better classification.",
         "data": {
           "power_sensor": "Power sensor",
@@ -11,7 +11,7 @@
         }
       },
       "reconfigure": {
-        "title": "Reconfigure Coffee Cycle",
+        "title": "Reconfigure De'Longhi Dedica",
         "data": {
           "power_sensor": "Power sensor",
           "energy_sensor": "Energy sensor"
@@ -25,7 +25,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Coffee Cycle detection settings",
+        "title": "De'Longhi Dedica detection settings",
         "description": "Tune the power profile used to classify brew cycles and ignore steam/hot-water sessions.",
         "data": {
           "start_threshold_w": "Start threshold",
@@ -80,18 +80,18 @@
   },
   "issues": {
     "power_sensor_not_found": {
-      "title": "Coffee Cycle power sensor is missing",
-      "description": "The configured power sensor `{power_sensor}` no longer exists. Reconfigure Coffee Cycle and choose the current coffee machine power sensor."
+      "title": "De'Longhi Dedica power sensor is missing",
+      "description": "The configured power sensor `{power_sensor}` no longer exists. Reconfigure De'Longhi Dedica and choose the current coffee machine power sensor."
     },
     "energy_sensor_not_found": {
-      "title": "Coffee Cycle energy sensor is missing",
-      "description": "The configured energy sensor `{energy_sensor}` no longer exists. Reconfigure Coffee Cycle or clear the energy sensor field."
+      "title": "De'Longhi Dedica energy sensor is missing",
+      "description": "The configured energy sensor `{energy_sensor}` no longer exists. Reconfigure De'Longhi Dedica or clear the energy sensor field."
     }
   },
   "repairs": {
     "step": {
       "reconfigure": {
-        "title": "Repair Coffee Cycle sensors",
+        "title": "Repair De'Longhi Dedica sensors",
         "description": "Choose the current power sensor and, optionally, the matching energy sensor.",
         "data": {
           "power_sensor": "Power sensor",
@@ -100,7 +100,7 @@
       }
     },
     "abort": {
-      "entry_not_found": "The Coffee Cycle config entry no longer exists."
+      "entry_not_found": "The De'Longhi Dedica config entry no longer exists."
     }
   }
 }

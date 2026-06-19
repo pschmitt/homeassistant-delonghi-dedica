@@ -1,4 +1,4 @@
-"""Config flow for Coffee Cycle."""
+"""Config flow for De'Longhi Dedica."""
 
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def _options_schema(options: dict[str, Any]) -> vol.Schema:
 
 
 class CoffeeCycleConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for Coffee Cycle."""
+    """Handle a config flow for De'Longhi Dedica."""
 
     VERSION = 1
 
@@ -117,7 +117,7 @@ class CoffeeCycleConfigFlow(ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(power_sensor)
             self._abort_if_unique_id_configured()
             return self.async_create_entry(
-                title="Coffee Cycle",
+                title="De'Longhi Dedica",
                 data=user_input,
                 options=_default_options(),
             )
@@ -131,7 +131,7 @@ class CoffeeCycleConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class CoffeeCycleOptionsFlow(OptionsFlow):
-    """Handle options for Coffee Cycle."""
+    """Handle options for De'Longhi Dedica."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

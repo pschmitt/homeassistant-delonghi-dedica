@@ -1,4 +1,4 @@
-"""Constants for Coffee Cycle."""
+"""Constants for De'Longhi Dedica."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from homeassistant.const import Platform
 
 from .parameters import PARAMS
 
-DOMAIN = "coffee_cycle"
+DOMAIN = "delonghi_dedica"
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
 CONF_POWER_SENSOR = "power_sensor"

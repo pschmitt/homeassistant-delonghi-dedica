@@ -1,5 +1,5 @@
 [project]
-name = "homeassistant-coffee-cycle"
+name = "homeassistant-delonghi-dedica"
 version = "0.1.0"
 description = "Home Assistant custom integration for coffee-machine brew-cycle detection"
 readme = "README.md"

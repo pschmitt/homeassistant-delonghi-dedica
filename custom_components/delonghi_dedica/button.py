@@ -1,4 +1,4 @@
-"""Buttons for Coffee Cycle."""
+"""Buttons for De'Longhi Dedica."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Coffee Cycle buttons."""
+    """Set up De'Longhi Dedica buttons."""
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([ResetTodayButton(tracker)])
 
@@ -32,7 +32,7 @@ class ResetTodayButton(CoffeeCycleEntity, ButtonEntity):
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_reset_today"
-        self._attr_suggested_object_id = "coffee_cycle_reset_today"
+        self._attr_suggested_object_id = "delonghi_dedica_reset_today"
 
     async def async_press(self) -> None:
         """Reset today's brew counter."""

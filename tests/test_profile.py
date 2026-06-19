@@ -1,4 +1,4 @@
-"""Tests for Coffee Cycle profile classification (power-shape model)."""
+"""Tests for De'Longhi Dedica profile classification (power-shape model)."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "custom_components.coffee_cycle"
-PACKAGE_PATH = ROOT / "custom_components" / "coffee_cycle"
+PACKAGE = "custom_components.delonghi_dedica"
+PACKAGE_PATH = ROOT / "custom_components" / "delonghi_dedica"
 
 package = types.ModuleType(PACKAGE)
 package.__path__ = [str(PACKAGE_PATH)]

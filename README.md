@@ -1,41 +1,38 @@
-# Home Assistant Coffee Cycle
+# Home Assistant De'Longhi Dedica
 
-Coffee Cycle detects real coffee-machine brew cycles from a power sensor without
-using long appliance-cycle assumptions. It is designed for espresso machines
-where brewing, steaming, hot water, warm-up, and reheat pulses can overlap.
+Detects coffee-machine cycles — **brew** vs **heat-up / steam** vs **flush / hot
+water** — from a single power sensor. Built and tuned for a **De'Longhi Dedica**
+(thermoblock, ~1300 W), where brewing, steaming, warm-up and reheat pulses all
+look heater-dominated and overlap.
 
-## Features
+It is designed to be fed a **high-rate (≈1 Hz) power feed** (e.g. a Shelly
+publishing `apower` over MQTT); the default throttled, change-only power push
+from most plugs is too coarse to resolve the cycle shape.
 
-- Configurable power, duration, energy, and signature thresholds.
-- Distinguishes likely brew cycles from heater-only sessions such as milk steam.
-- Requires a configurable amount of cumulative extraction-band time, not just a
-  single low-power blip.
-- Rejects extraction-like signatures that first appear too late in the candidate
-  cycle, which helps avoid counting steam/hot-water follow-up activity.
-- Tracks active cycle state, last classification, duration, and energy.
-- Exposes a today counter and total counter.
-- Exposes a reset button and a `coffee_cycle.reset_counters` service.
-- Provides config flow, options flow, diagnostics, translations, icons, and repairs.
+## Detection model
 
-## Detection Model
+The classifier works on the **power shape**, not on average power, energy or an
+"extraction band" (all of which fail on a warm machine, where a brew fires the
+heater hard and looks heater-dominated). Three cheap features, in order:
 
-The integration starts a candidate when power remains above the start threshold.
-The candidate is counted as `brew` only after it completes and matches all of the
-configured profile limits:
+1. **Max power** — if the heating element never really engages (low peak), it's a
+   **flush / hot water** (the Dedica's cooling flush is a flat ~35 W).
+2. **Longest continuous run above ~1 kW** — a sustained heating plateau is decisive
+   for **heat-up / steam**. A pump-chopped brew physically can't hold >1 kW for
+   more than ~3 s; heat-ups and steam hold it 6–15 s.
+3. **High↔low transition count** — a **brew**'s pump repeatedly crashes power toward
+   zero between strokes (many crossings) while spiking to ~1400 W.
 
-- duration is between the minimum and maximum brew duration.
-- energy is between the minimum and maximum brew energy, when an energy sensor is configured.
-- power enters the extraction signature band.
-- cumulative time in the extraction signature band reaches the minimum extraction-band time.
-- the first extraction-band sample appears before the latest extraction-band start limit.
+Cycles that don't match the brew shape are classified `steam_or_hot_water` or
+`ignored`, with a `reason` attribute for transparency.
 
-Candidates that look like appliance activity but do not match the brew profile
-are classified as `steam_or_hot_water` or `ignored` with a reason attribute.
+All thresholds live in [`parameters.yaml`](custom_components/delonghi_dedica/parameters.yaml)
+— edit and restart Home Assistant to retune the curves without touching code.
 
 ## Service
 
-`coffee_cycle.reset_counters` resets counters for all Coffee Cycle entries, or
-for a single entry when `entry_id` is provided.
+`delonghi_dedica.reset_counters` resets counters for all entries, or for a single
+entry when `entry_id` is provided.
 
 | Field | Default | Description |
 | --- | --- | --- |
@@ -51,6 +48,16 @@ Run the pure profile tests without a full Home Assistant test environment:
 python3 -m unittest
 ```
 
+## Branding / logo
+
+The integration code is licensed **GPL-3.0-or-later** (see below). The **brand and
+logo images** under [`custom_components/delonghi_dedica/brand/`](custom_components/delonghi_dedica/brand/)
+are **NOT covered by the GPL**. "De'Longhi" and "Dedica" are trademarks of
+De'Longhi S.p.A.; any De'Longhi logo placed here is the property of its owner and
+is used only for nominative identification of the supported device. The shipped
+`icon.svg` is a generic espresso-cup placeholder — replace the `brand/` assets
+with the official logo as desired.
+
 ## License
 
-GPL-3.0-or-later.
+GPL-3.0-or-later (code only; see **Branding / logo** above for image assets).

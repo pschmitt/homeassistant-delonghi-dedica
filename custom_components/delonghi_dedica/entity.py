@@ -1,4 +1,4 @@
-"""Base entity for Coffee Cycle."""
+"""Base entity for De'Longhi Dedica."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from .tracker import CoffeeCycleTracker
 
 
 class CoffeeCycleEntity(Entity):
-    """Base Coffee Cycle entity."""
+    """Base De'Longhi Dedica entity."""
 
     _attr_has_entity_name = True
 
@@ -20,7 +20,7 @@ class CoffeeCycleEntity(Entity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
-            manufacturer="Coffee Cycle",
+            manufacturer="De'Longhi Dedica",
             model="Power profile detector",
         )
 

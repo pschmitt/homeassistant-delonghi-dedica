@@ -1,4 +1,4 @@
-"""Repair flows for Coffee Cycle."""
+"""Repair flows for De'Longhi Dedica."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .const import CONF_ENERGY_SENSOR, CONF_POWER_SENSOR
 
 
 class ReconfigureRepairFlow(RepairsFlow):
-    """Prompt user to reconfigure a broken Coffee Cycle entry."""
+    """Prompt user to reconfigure a broken De'Longhi Dedica entry."""
 
     def __init__(self, hass: HomeAssistant, data: dict | None) -> None:
         self.hass = hass
