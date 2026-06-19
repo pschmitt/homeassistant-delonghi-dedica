@@ -12,10 +12,15 @@ from homeassistant.helpers.event import async_track_state_change_event, async_ca
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_BREW_MIN_PEAK_W,
+    CONF_BREW_MIN_TRANSITIONS,
     CONF_COOLDOWN_SECONDS,
     CONF_ENERGY_SENSOR,
+    CONF_FLUSH_MAX_POWER_W,
+    CONF_HIGH_POWER_W,
     CONF_IDLE_CONFIRM_SECONDS,
     CONF_IDLE_THRESHOLD_W,
+    CONF_LOW_POWER_W,
     CONF_MAX_DURATION_SECONDS,
     CONF_MAX_ENERGY_WH,
     CONF_MAX_SIGNATURE_START_SECONDS,
@@ -28,9 +33,16 @@ from .const import (
     CONF_SIGNATURE_MIN_W,
     CONF_START_CONFIRM_SECONDS,
     CONF_START_THRESHOLD_W,
+    CONF_SUSTAINED_HEAT_RUN_SECONDS,
+    CONF_TRANSITION_HIGH_W,
+    DEFAULT_BREW_MIN_PEAK_W,
+    DEFAULT_BREW_MIN_TRANSITIONS,
     DEFAULT_COOLDOWN_SECONDS,
+    DEFAULT_FLUSH_MAX_POWER_W,
+    DEFAULT_HIGH_POWER_W,
     DEFAULT_IDLE_CONFIRM_SECONDS,
     DEFAULT_IDLE_THRESHOLD_W,
+    DEFAULT_LOW_POWER_W,
     DEFAULT_MAX_DURATION_SECONDS,
     DEFAULT_MAX_ENERGY_WH,
     DEFAULT_MAX_SIGNATURE_START_SECONDS,
@@ -42,6 +54,8 @@ from .const import (
     DEFAULT_SIGNATURE_MIN_W,
     DEFAULT_START_CONFIRM_SECONDS,
     DEFAULT_START_THRESHOLD_W,
+    DEFAULT_SUSTAINED_HEAT_RUN_SECONDS,
+    DEFAULT_TRANSITION_HIGH_W,
 )
 from .models import CycleResult, Thresholds
 from .profile import classify_cycle
@@ -71,6 +85,12 @@ class CoffeeCycleTracker:
 
         self.start_energy_kwh: float | None = None
         self.max_power_w = 0.0
+        # power-shape features (2026-06 redesign)
+        self.transitions = 0
+        self.max_high_run_s = 0.0
+        self.low_power_seconds = 0.0
+        self._cur_high_run_s = 0.0
+        self._was_high = False
         self.signature_seen = False
         self.signature_seconds = 0.0
         self.signature_started_after_s: float | None = None
@@ -104,6 +124,13 @@ class CoffeeCycleTracker:
             signature_confirm_seconds=float(opt.get(CONF_SIGNATURE_CONFIRM_SECONDS, DEFAULT_SIGNATURE_CONFIRM_SECONDS)),
             min_signature_seconds=float(opt.get(CONF_MIN_SIGNATURE_SECONDS, DEFAULT_MIN_SIGNATURE_SECONDS)),
             max_signature_start_seconds=float(opt.get(CONF_MAX_SIGNATURE_START_SECONDS, DEFAULT_MAX_SIGNATURE_START_SECONDS)),
+            flush_max_power_w=float(opt.get(CONF_FLUSH_MAX_POWER_W, DEFAULT_FLUSH_MAX_POWER_W)),
+            high_power_w=float(opt.get(CONF_HIGH_POWER_W, DEFAULT_HIGH_POWER_W)),
+            transition_high_w=float(opt.get(CONF_TRANSITION_HIGH_W, DEFAULT_TRANSITION_HIGH_W)),
+            low_power_w=float(opt.get(CONF_LOW_POWER_W, DEFAULT_LOW_POWER_W)),
+            sustained_heat_run_seconds=float(opt.get(CONF_SUSTAINED_HEAT_RUN_SECONDS, DEFAULT_SUSTAINED_HEAT_RUN_SECONDS)),
+            brew_min_transitions=int(opt.get(CONF_BREW_MIN_TRANSITIONS, DEFAULT_BREW_MIN_TRANSITIONS)),
+            brew_min_peak_w=float(opt.get(CONF_BREW_MIN_PEAK_W, DEFAULT_BREW_MIN_PEAK_W)),
         )
 
     @property
@@ -187,6 +214,7 @@ class CoffeeCycleTracker:
         if new_state.entity_id == self.config_entry.data[CONF_POWER_SENSOR]:
             now = _state_time(new_state)
             self._record_power_interval(now)
+            self._accumulate_features(now)
             self.current_power_w = _as_float(new_state)
             self._last_power_changed_at = now
             self._evaluate_power(self.current_power_w)
@@ -201,6 +229,13 @@ class CoffeeCycleTracker:
         self.max_power_w = max(self.max_power_w, power) if self.active else self.max_power_w
 
         if self.active:
+            # Count high<->low transitions: the pump repeatedly chops the heater
+            # during a brew (many crossings); heating/steam stay high (few).
+            is_high = power > th.transition_high_w
+            if is_high != self._was_high:
+                self.transitions += 1
+                self._was_high = is_high
+
             if th.signature_min_w <= power <= th.signature_max_w:
                 self._mark_signature_band_entered()
                 self._schedule_signature()
@@ -248,6 +283,11 @@ class CoffeeCycleTracker:
         self.signature_seconds = 0.0
         self.signature_started_after_s = None
         self.max_power_w = float(self.current_power_w or 0.0)
+        self.transitions = 0
+        self.max_high_run_s = 0.0
+        self.low_power_seconds = 0.0
+        self._cur_high_run_s = 0.0
+        self._was_high = float(self.current_power_w or 0.0) > self.thresholds.transition_high_w
         self.start_energy_kwh = self._energy_kwh()
         self._last_power_changed_at = dt_util.utcnow()
         self._signature_band_started_at = None
@@ -304,6 +344,30 @@ class CoffeeCycleTracker:
         self._signature_band_started_at = now
 
     @callback
+    def _accumulate_features(self, now: datetime) -> None:
+        """Accumulate power-shape features over the interval just ended.
+
+        The interval [last change, now] was held at the previous power
+        (``self.current_power_w``), so call this before reassigning it.
+        """
+        if not self.active or self._last_power_changed_at is None:
+            return
+        power = self.current_power_w
+        if power is None:
+            return
+        dt = (now - self._last_power_changed_at).total_seconds()
+        if dt <= 0:
+            return
+        th = self.thresholds
+        if power < th.low_power_w:
+            self.low_power_seconds += dt
+        if power > th.high_power_w:
+            self._cur_high_run_s += dt
+            self.max_high_run_s = max(self.max_high_run_s, self._cur_high_run_s)
+        else:
+            self._cur_high_run_s = 0.0
+
+    @callback
     def _schedule_idle_finish(self) -> None:
         if self._idle_cancel is not None:
             return
@@ -329,6 +393,7 @@ class CoffeeCycleTracker:
 
         ended_at = dt_util.utcnow()
         self._record_signature_band_exit()
+        self._accumulate_features(ended_at)
         duration_s = (ended_at - self.started_at).total_seconds()
         energy_wh = self._energy_delta_wh()
         classification, reason = self._classify(duration_s, energy_wh)
@@ -340,6 +405,9 @@ class CoffeeCycleTracker:
             duration_s=duration_s,
             energy_wh=energy_wh,
             max_power_w=self.max_power_w,
+            transitions=self.transitions,
+            max_high_run_s=self.max_high_run_s,
+            low_power_seconds=self.low_power_seconds,
             signature_seen=self.signature_seen,
             signature_seconds=self.signature_seconds,
             signature_started_after_s=self.signature_started_after_s,
@@ -381,9 +449,9 @@ class CoffeeCycleTracker:
             self.thresholds,
             duration_s=duration_s,
             energy_wh=energy_wh,
-            signature_seen=self.signature_seen,
-            signature_seconds=self.signature_seconds,
-            signature_started_after_s=self.signature_started_after_s,
+            max_power_w=self.max_power_w,
+            transitions=self.transitions,
+            max_high_run_s=self.max_high_run_s,
         )
 
     def _energy_kwh(self) -> float | None:

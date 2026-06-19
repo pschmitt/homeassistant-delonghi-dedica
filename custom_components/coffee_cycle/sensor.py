@@ -73,6 +73,10 @@ class LastClassificationSensor(_CoffeeSensor):
             return {}
         return {
             "reason": result.reason,
+            "max_power_w": result.max_power_w,
+            "transitions": result.transitions,
+            "max_high_run_s": result.max_high_run_s,
+            "low_power_seconds": result.low_power_seconds,
             "signature_seen": result.signature_seen,
             "signature_seconds": result.signature_seconds,
             "signature_started_after_s": result.signature_started_after_s,

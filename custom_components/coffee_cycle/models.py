@@ -16,6 +16,11 @@ class CycleResult:
     duration_s: float
     energy_wh: float | None
     max_power_w: float
+    # power-shape features (2026-06 redesign)
+    transitions: int
+    max_high_run_s: float
+    low_power_seconds: float
+    # legacy signature-band features (kept for diagnostics; no longer drive verdict)
     signature_seen: bool
     signature_seconds: float
     signature_started_after_s: float | None
@@ -40,3 +45,11 @@ class Thresholds:
     signature_confirm_seconds: float
     min_signature_seconds: float
     max_signature_start_seconds: float
+    # power-shape features (2026-06 redesign)
+    flush_max_power_w: float
+    high_power_w: float
+    transition_high_w: float
+    low_power_w: float
+    sustained_heat_run_seconds: float
+    brew_min_transitions: int
+    brew_min_peak_w: float

@@ -1,0 +1,52 @@
+# Coffee Cycle — tunable detection parameters
+# =================================================================
+# Single source of truth for the detector's thresholds. Edit here and restart
+# Home Assistant (or reload the integration) to retune — no code changes needed.
+# Per-config-entry overrides set in the Options UI take precedence over these.
+#
+# Machine these were tuned for: De'Longhi Dedica (thermoblock, ~1300 W).
+# The data behind every number lives in /config/coffee_cycle_traces/README.md.
+#
+# Thermoblock note: heat-ups are short and choppy (the block reaches temp fast),
+# which is why peak power and energy do NOT discriminate; the power *shape* does.
+
+# --- candidate detection (when a cycle starts / ends) ---
+# Start the candidate at the low-power pre-infusion ramp, not the heater peak.
+start_threshold_w: 150.0
+idle_threshold_w: 25.0
+start_confirm_seconds: 3.0
+# Must exceed within-brew pump-off dips (~2-4 s) yet stay below the gap between
+# back-to-back shots (~5-6 s). Tight window — see README "merge" open item.
+idle_confirm_seconds: 6.0
+cooldown_seconds: 20.0
+min_duration_seconds: 15.0
+max_duration_seconds: 180.0
+# A real brew can be as low as ~1.9 Wh; energy is a weak signal here.
+min_energy_wh: 0.8
+max_energy_wh: 30.0
+
+# --- power-shape classification (the 2026-06 model) ---
+# Below this peak the heating element never fired -> flush / hot water (~35 W flat).
+flush_max_power_w: 400.0
+# "Heater engaged" level, used for the sustained-plateau run length.
+high_power_w: 1000.0
+# Hysteresis boundary for counting high<->low transitions (pump chopping heater).
+transition_high_w: 800.0
+# "Near zero" between pump strokes (informational / future use).
+low_power_w: 100.0
+# A run above high_power_w this long => heating plateau (heat-up / steam), not a
+# brew. Observed: steam pre-heat held ~10-12 s; brews never sustain >1 kW past ~3 s.
+sustained_heat_run_seconds: 6.0
+# A brew's pump repeatedly crashes power to ~0 -> many crossings. Observed:
+# brews 5-18 transitions, heat/steam <=1. NOTE: needs the high-rate (1 Hz MQTT)
+# feed; on the throttled ~6 s sensor transitions are undercounted.
+brew_min_transitions: 4
+# A brew also spikes high (heater recovering temp).
+brew_min_peak_w: 800.0
+
+# --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
+signature_min_w: 30.0
+signature_max_w: 300.0
+signature_confirm_seconds: 2.0
+min_signature_seconds: 10.0
+max_signature_start_seconds: 60.0

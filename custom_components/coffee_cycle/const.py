@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from homeassistant.const import Platform
 
+from .parameters import PARAMS
+
 DOMAIN = "coffee_cycle"
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
@@ -23,26 +25,46 @@ CONF_SIGNATURE_MAX_W = "signature_max_w"
 CONF_SIGNATURE_CONFIRM_SECONDS = "signature_confirm_seconds"
 CONF_MIN_SIGNATURE_SECONDS = "min_signature_seconds"
 CONF_MAX_SIGNATURE_START_SECONDS = "max_signature_start_seconds"
+# Power-shape features (2026-06 redesign — see coffee_cycle_traces/README.md)
+CONF_FLUSH_MAX_POWER_W = "flush_max_power_w"
+CONF_HIGH_POWER_W = "high_power_w"
+CONF_TRANSITION_HIGH_W = "transition_high_w"
+CONF_LOW_POWER_W = "low_power_w"
+CONF_SUSTAINED_HEAT_RUN_SECONDS = "sustained_heat_run_seconds"
+CONF_BREW_MIN_TRANSITIONS = "brew_min_transitions"
+CONF_BREW_MIN_PEAK_W = "brew_min_peak_w"
 CONF_RESET_TODAY = "reset_today"
 CONF_RESET_TOTAL = "reset_total"
 CONF_ENTRY_ID = "entry_id"
 
 SERVICE_RESET_COUNTERS = "reset_counters"
 
-DEFAULT_START_THRESHOLD_W = 600.0
-DEFAULT_IDLE_THRESHOLD_W = 25.0
-DEFAULT_START_CONFIRM_SECONDS = 3.0
-DEFAULT_IDLE_CONFIRM_SECONDS = 25.0
-DEFAULT_COOLDOWN_SECONDS = 45.0
-DEFAULT_MIN_DURATION_SECONDS = 20.0
-DEFAULT_MAX_DURATION_SECONDS = 180.0
-DEFAULT_MIN_ENERGY_WH = 3.0
-DEFAULT_MAX_ENERGY_WH = 30.0
-DEFAULT_SIGNATURE_MIN_W = 30.0
-DEFAULT_SIGNATURE_MAX_W = 300.0
-DEFAULT_SIGNATURE_CONFIRM_SECONDS = 2.0
-DEFAULT_MIN_SIGNATURE_SECONDS = 10.0
-DEFAULT_MAX_SIGNATURE_START_SECONDS = 60.0
+# Default thresholds are loaded from parameters.yaml (single source of truth, so
+# the curves can be retuned without code changes). See parameters.py for details.
+DEFAULT_START_THRESHOLD_W = PARAMS["start_threshold_w"]
+DEFAULT_IDLE_THRESHOLD_W = PARAMS["idle_threshold_w"]
+DEFAULT_START_CONFIRM_SECONDS = PARAMS["start_confirm_seconds"]
+DEFAULT_IDLE_CONFIRM_SECONDS = PARAMS["idle_confirm_seconds"]
+DEFAULT_COOLDOWN_SECONDS = PARAMS["cooldown_seconds"]
+DEFAULT_MIN_DURATION_SECONDS = PARAMS["min_duration_seconds"]
+DEFAULT_MAX_DURATION_SECONDS = PARAMS["max_duration_seconds"]
+DEFAULT_MIN_ENERGY_WH = PARAMS["min_energy_wh"]
+DEFAULT_MAX_ENERGY_WH = PARAMS["max_energy_wh"]
+# --- legacy signature-band params (kept for back-compat; no longer drive the verdict) ---
+DEFAULT_SIGNATURE_MIN_W = PARAMS["signature_min_w"]
+DEFAULT_SIGNATURE_MAX_W = PARAMS["signature_max_w"]
+DEFAULT_SIGNATURE_CONFIRM_SECONDS = PARAMS["signature_confirm_seconds"]
+DEFAULT_MIN_SIGNATURE_SECONDS = PARAMS["min_signature_seconds"]
+DEFAULT_MAX_SIGNATURE_START_SECONDS = PARAMS["max_signature_start_seconds"]
+
+# --- power-shape features (2026-06 redesign) ---
+DEFAULT_FLUSH_MAX_POWER_W = PARAMS["flush_max_power_w"]
+DEFAULT_HIGH_POWER_W = PARAMS["high_power_w"]
+DEFAULT_TRANSITION_HIGH_W = PARAMS["transition_high_w"]
+DEFAULT_LOW_POWER_W = PARAMS["low_power_w"]
+DEFAULT_SUSTAINED_HEAT_RUN_SECONDS = PARAMS["sustained_heat_run_seconds"]
+DEFAULT_BREW_MIN_TRANSITIONS = PARAMS["brew_min_transitions"]
+DEFAULT_BREW_MIN_PEAK_W = PARAMS["brew_min_peak_w"]
 
 ISSUE_POWER_SENSOR_NOT_FOUND = "power_sensor_not_found"
 ISSUE_ENERGY_SENSOR_NOT_FOUND = "energy_sensor_not_found"

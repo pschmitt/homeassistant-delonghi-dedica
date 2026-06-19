@@ -1,4 +1,4 @@
-"""Tests for Coffee Cycle profile classification."""
+"""Tests for Coffee Cycle profile classification (power-shape model)."""
 
 from __future__ import annotations
 
@@ -36,87 +36,112 @@ classify_cycle = _load_module("profile").classify_cycle
 
 
 THRESHOLDS = Thresholds(
-    start_threshold_w=600.0,
+    start_threshold_w=150.0,
     idle_threshold_w=25.0,
     start_confirm_seconds=3.0,
-    idle_confirm_seconds=25.0,
-    cooldown_seconds=45.0,
-    min_duration_seconds=20.0,
+    idle_confirm_seconds=6.0,
+    cooldown_seconds=20.0,
+    min_duration_seconds=15.0,
     max_duration_seconds=180.0,
-    min_energy_wh=3.0,
+    min_energy_wh=0.8,
     max_energy_wh=30.0,
     signature_min_w=30.0,
     signature_max_w=300.0,
     signature_confirm_seconds=2.0,
     min_signature_seconds=10.0,
     max_signature_start_seconds=60.0,
+    flush_max_power_w=400.0,
+    high_power_w=1000.0,
+    transition_high_w=800.0,
+    low_power_w=100.0,
+    sustained_heat_run_seconds=6.0,
+    brew_min_transitions=4,
+    brew_min_peak_w=800.0,
 )
 
 
 class TestProfileClassification(unittest.TestCase):
-    """Classifier behavior."""
+    """Classifier behavior, with feature values drawn from real labeled traces."""
 
-    def test_matches_brew_profile(self) -> None:
+    def test_brew_choppy_high_peak_matches(self) -> None:
+        # Real single shot: peaks ~1410 W, many high<->low transitions, never
+        # sustains >1 kW (pump chops the heater).
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS,
-                duration_s=52.0,
-                energy_wh=12.0,
-                signature_seen=True,
-                signature_seconds=21.0,
-                signature_started_after_s=10.0,
+                duration_s=24.0,
+                energy_wh=3.4,
+                max_power_w=1411.0,
+                transitions=9,
+                max_high_run_s=2.0,
             ),
             ("brew", "matched_profile"),
         )
 
-    def test_rejects_missing_signature_as_steam_or_hot_water(self) -> None:
+    def test_low_energy_brew_still_counts(self) -> None:
+        # Short double right after heat-up: only 1.9 Wh, but clearly a brew.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS,
-                duration_s=40.0,
-                energy_wh=8.0,
-                signature_seen=False,
-                signature_seconds=0.0,
-                signature_started_after_s=None,
+                duration_s=36.0,
+                energy_wh=1.9,
+                max_power_w=1407.0,
+                transitions=8,
+                max_high_run_s=2.0,
             ),
-            ("steam_or_hot_water", "missing_brew_signature"),
+            ("brew", "matched_profile"),
         )
 
-    def test_rejects_short_signature_as_steam_or_hot_water(self) -> None:
+    def test_flush_has_no_heater(self) -> None:
+        # Cooling flush: flat ~35 W, heater never engages.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS,
-                duration_s=59.0,
-                energy_wh=8.0,
-                signature_seen=True,
-                signature_seconds=7.9,
-                signature_started_after_s=44.0,
+                duration_s=16.0,
+                energy_wh=0.16,
+                max_power_w=52.0,
+                transitions=0,
+                max_high_run_s=0.0,
             ),
-            ("steam_or_hot_water", "signature_too_short"),
+            ("steam_or_hot_water", "no_heater"),
         )
 
-    def test_rejects_late_signature_as_steam_or_hot_water(self) -> None:
+    def test_steam_preheat_is_sustained_heating(self) -> None:
+        # Steam pre-heat: solid plateau, long >1 kW run, ~1 transition.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS,
-                duration_s=88.0,
-                energy_wh=20.0,
-                signature_seen=True,
-                signature_seconds=12.0,
-                signature_started_after_s=61.0,
+                duration_s=16.0,
+                energy_wh=5.5,
+                max_power_w=1374.0,
+                transitions=1,
+                max_high_run_s=12.0,
             ),
-            ("steam_or_hot_water", "signature_too_late"),
+            ("steam_or_hot_water", "sustained_heating"),
         )
 
-    def test_rejects_high_energy_as_steam_or_hot_water(self) -> None:
+    def test_too_short_is_ignored(self) -> None:
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS,
-                duration_s=90.0,
+                duration_s=8.0,
+                energy_wh=2.0,
+                max_power_w=1300.0,
+                transitions=6,
+                max_high_run_s=2.0,
+            ),
+            ("ignored", "too_short"),
+        )
+
+    def test_brew_shaped_but_too_much_energy(self) -> None:
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS,
+                duration_s=120.0,
                 energy_wh=35.0,
-                signature_seen=True,
-                signature_seconds=20.0,
-                signature_started_after_s=20.0,
+                max_power_w=1400.0,
+                transitions=10,
+                max_high_run_s=3.0,
             ),
             ("steam_or_hot_water", "energy_too_high"),
         )
