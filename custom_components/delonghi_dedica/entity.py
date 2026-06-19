@@ -12,7 +12,10 @@ from .tracker import CoffeeCycleTracker
 class CoffeeCycleEntity(Entity):
     """Base De'Longhi Dedica entity."""
 
-    _attr_has_entity_name = True
+    # Explicit names + suggested_object_id give clean ``delonghi_dedica_*`` entity
+    # ids; has_entity_name would instead derive ids from the device-name slug
+    # ("De'Longhi Dedica" -> de_longhi_dedica) and ignore suggested_object_id.
+    _attr_has_entity_name = False
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         self.tracker = tracker

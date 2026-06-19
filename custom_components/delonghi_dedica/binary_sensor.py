@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -21,20 +21,25 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([BrewingBinarySensor(tracker)])
+    async_add_entities([ActiveBinarySensor(tracker)])
 
 
-class BrewingBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
-    """Whether a coffee cycle is currently active."""
+class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
+    """Whether a machine cycle is currently in progress.
 
-    _attr_translation_key = "brewing"
-    _attr_name = "Brewing"
+    On while *any* candidate cycle runs (brew, heat-up, steam, flush) — the type
+    is only known once it ends (see the cycle event / last classification).
+    """
+
+    _attr_name = "De'Longhi Dedica active"
+    _attr_translation_key = "active"
     _attr_icon = "mdi:coffee-maker"
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
-        self._attr_unique_id = f"{tracker.config_entry.entry_id}_brewing"
-        self._attr_suggested_object_id = "delonghi_dedica_brewing"
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_active"
+        self._attr_suggested_object_id = "delonghi_dedica_active"
 
     async def async_added_to_hass(self) -> None:
         await self._async_restore_tracker()
@@ -75,9 +80,6 @@ class BrewingBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             "start_energy_kwh": self.tracker.start_energy_kwh,
             "duration_s": self.tracker.current_duration_s,
             "energy_wh": self.tracker.current_energy_wh,
-            "signature_seen": self.tracker.signature_seen,
-            "signature_seconds": self.tracker.signature_seconds,
-            "signature_started_after_s": self.tracker.signature_started_after_s,
             "max_power_w": self.tracker.max_power_w,
             "transitions": self.tracker.transitions,
             "max_high_run_s": self.tracker.max_high_run_s,

@@ -53,8 +53,13 @@
       }
     },
     "binary_sensor": {
-      "brewing": {
-        "name": "Brewing"
+      "active": {
+        "name": "Active"
+      }
+    },
+    "event": {
+      "cycle": {
+        "name": "Cycle"
       }
     },
     "sensor": {
@@ -75,6 +80,18 @@
       },
       "total_brews": {
         "name": "Total brews"
+      },
+      "last_max_power": {
+        "name": "Last peak power"
+      },
+      "last_transitions": {
+        "name": "Last transitions"
+      },
+      "last_high_run": {
+        "name": "Last sustained heating"
+      },
+      "last_reason": {
+        "name": "Last reason"
       }
     }
   },

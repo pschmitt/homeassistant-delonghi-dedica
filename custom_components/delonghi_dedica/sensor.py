@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfEnergy, UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -27,6 +27,11 @@ async def async_setup_entry(
             LastEnergySensor(tracker),
             CoffeesTodaySensor(tracker),
             TotalBrewsSensor(tracker),
+            # diagnostics: the features the classifier decided on (handy for tuning)
+            LastMaxPowerSensor(tracker),
+            LastTransitionsSensor(tracker),
+            LastHighRunSensor(tracker),
+            LastReasonSensor(tracker),
         ]
     )
 
@@ -35,32 +40,31 @@ class _CoffeeSensor(CoffeeCycleEntity, SensorEntity):
     def __init__(self, tracker: CoffeeCycleTracker, key: str, name: str) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_{key}"
-        self._attr_name = name
+        self._attr_name = f"De'Longhi Dedica {name}"
         self._attr_suggested_object_id = f"delonghi_dedica_{key}"
+        self._attr_translation_key = key
 
 
 class StateSensor(_CoffeeSensor):
-    _attr_translation_key = "state"
     _attr_icon = "mdi:coffee-maker-check"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "state", "State")
+        super().__init__(tracker, "state", "state")
 
     @property
     def native_value(self) -> str:
         if self.tracker.active:
-            return "brewing"
+            return "active"
         if self.tracker.in_cooldown:
             return "cooldown"
         return "idle"
 
 
 class LastClassificationSensor(_CoffeeSensor):
-    _attr_translation_key = "last_classification"
     _attr_icon = "mdi:tag-outline"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "last_classification", "Last classification")
+        super().__init__(tracker, "last_classification", "last classification")
 
     @property
     def native_value(self) -> str | None:
@@ -77,21 +81,17 @@ class LastClassificationSensor(_CoffeeSensor):
             "transitions": result.transitions,
             "max_high_run_s": result.max_high_run_s,
             "low_power_seconds": result.low_power_seconds,
-            "signature_seen": result.signature_seen,
-            "signature_seconds": result.signature_seconds,
-            "signature_started_after_s": result.signature_started_after_s,
         }
 
 
 class LastDurationSensor(_CoffeeSensor):
-    _attr_translation_key = "last_duration"
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_native_unit_of_measurement = UnitOfTime.SECONDS
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:timer-outline"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "last_duration", "Last duration")
+        super().__init__(tracker, "last_duration", "last duration")
 
     @property
     def native_value(self) -> float | None:
@@ -99,12 +99,11 @@ class LastDurationSensor(_CoffeeSensor):
 
 
 class LastEnergySensor(_CoffeeSensor):
-    _attr_translation_key = "last_energy"
     _attr_native_unit_of_measurement = UnitOfEnergy.WATT_HOUR
     _attr_icon = "mdi:lightning-bolt-outline"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "last_energy", "Last energy")
+        super().__init__(tracker, "last_energy", "last energy")
 
     @property
     def native_value(self) -> float | None:
@@ -113,12 +112,11 @@ class LastEnergySensor(_CoffeeSensor):
 
 
 class CoffeesTodaySensor(_CoffeeSensor):
-    _attr_translation_key = "coffees_today"
     _attr_state_class = SensorStateClass.TOTAL
     _attr_icon = "mdi:coffee-to-go"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "coffees_today", "Coffees today")
+        super().__init__(tracker, "coffees_today", "coffees today")
 
     @property
     def native_value(self) -> int:
@@ -126,13 +124,74 @@ class CoffeesTodaySensor(_CoffeeSensor):
 
 
 class TotalBrewsSensor(_CoffeeSensor):
-    _attr_translation_key = "total_brews"
     _attr_state_class = SensorStateClass.TOTAL
     _attr_icon = "mdi:counter"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "total_brews", "Total brews")
+        super().__init__(tracker, "total_brews", "total brews")
 
     @property
     def native_value(self) -> int:
         return self.tracker.total_brews
+
+
+# --- diagnostics: the power-shape features behind the last classification ---
+
+
+class LastMaxPowerSensor(_CoffeeSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:flash"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker, "last_max_power", "last peak power")
+
+    @property
+    def native_value(self) -> float | None:
+        result = self.tracker.last_result
+        return round(result.max_power_w) if result else None
+
+
+class LastTransitionsSensor(_CoffeeSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:sine-wave"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker, "last_transitions", "last transitions")
+
+    @property
+    def native_value(self) -> int | None:
+        result = self.tracker.last_result
+        return result.transitions if result else None
+
+
+class LastHighRunSensor(_CoffeeSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:chart-bell-curve-cumulative"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker, "last_high_run", "last sustained heating")
+
+    @property
+    def native_value(self) -> float | None:
+        result = self.tracker.last_result
+        return round(result.max_high_run_s, 1) if result else None
+
+
+class LastReasonSensor(_CoffeeSensor):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:information-outline"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker, "last_reason", "last reason")
+
+    @property
+    def native_value(self) -> str | None:
+        result = self.tracker.last_result
+        return result.reason if result else None

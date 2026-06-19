@@ -2,7 +2,10 @@
   "integration": "mdi:coffee-maker",
   "entity": {
     "binary_sensor": {
-      "brewing": "mdi:coffee-maker"
+      "active": "mdi:coffee-maker"
+    },
+    "event": {
+      "cycle": "mdi:coffee-maker"
     },
     "sensor": {
       "state": "mdi:coffee-maker-check",
@@ -10,7 +13,11 @@
       "last_duration": "mdi:timer-outline",
       "last_energy": "mdi:lightning-bolt-outline",
       "coffees_today": "mdi:coffee-to-go",
-      "total_brews": "mdi:counter"
+      "total_brews": "mdi:counter",
+      "last_max_power": "mdi:flash",
+      "last_transitions": "mdi:sine-wave",
+      "last_high_run": "mdi:chart-bell-curve-cumulative",
+      "last_reason": "mdi:information-outline"
     }
   }
 }
