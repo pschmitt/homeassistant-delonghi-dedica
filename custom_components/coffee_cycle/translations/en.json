@@ -87,5 +87,20 @@
       "title": "Coffee Cycle energy sensor is missing",
       "description": "The configured energy sensor `{energy_sensor}` no longer exists. Reconfigure Coffee Cycle or clear the energy sensor field."
     }
+  },
+  "repairs": {
+    "step": {
+      "reconfigure": {
+        "title": "Repair Coffee Cycle sensors",
+        "description": "Choose the current power sensor and, optionally, the matching energy sensor.",
+        "data": {
+          "power_sensor": "Power sensor",
+          "energy_sensor": "Energy sensor"
+        }
+      }
+    },
+    "abort": {
+      "entry_not_found": "The Coffee Cycle config entry no longer exists."
+    }
   }
 }
