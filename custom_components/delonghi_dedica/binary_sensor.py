@@ -31,7 +31,7 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
     is only known once it ends (see the cycle event / last classification).
     """
 
-    _attr_name = "De'Longhi Dedica active"
+    _attr_name = "Active"
     _attr_translation_key = "active"
     _attr_icon = "mdi:coffee-maker"
     _attr_device_class = BinarySensorDeviceClass.RUNNING
@@ -39,7 +39,6 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_active"
-        self._attr_suggested_object_id = "delonghi_dedica_active"
 
     async def async_added_to_hass(self) -> None:
         await self._async_restore_tracker()

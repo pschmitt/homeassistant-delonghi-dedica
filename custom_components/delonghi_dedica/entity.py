@@ -12,19 +12,19 @@ from .tracker import CoffeeCycleTracker
 class CoffeeCycleEntity(Entity):
     """Base De'Longhi Dedica entity."""
 
-    # Explicit names + suggested_object_id give clean ``delonghi_dedica_*`` entity
-    # ids; has_entity_name would instead derive ids from the device-name slug
-    # ("De'Longhi Dedica" -> de_longhi_dedica) and ignore suggested_object_id.
-    _attr_has_entity_name = False
+    # Entity ids are slugify(device_name) + "_" + slugify(entity_name). The device
+    # name must be apostrophe-free ("Delonghi", not "De'Longhi") or it slugs to
+    # de_longhi_dedica_*. "De'Longhi" branding is kept via the manufacturer + logo.
+    _attr_has_entity_name = True
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         self.tracker = tracker
         entry = tracker.config_entry
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            manufacturer="De'Longhi Dedica",
-            model="Power profile detector",
+            name="Delonghi Dedica",
+            manufacturer="De'Longhi",
+            model="Dedica (power-profile detector)",
         )
 
     @property

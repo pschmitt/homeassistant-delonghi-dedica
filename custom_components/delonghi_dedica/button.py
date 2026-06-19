@@ -26,13 +26,12 @@ class ResetTodayButton(CoffeeCycleEntity, ButtonEntity):
     """Reset today's brew counter."""
 
     _attr_icon = "mdi:counter"
-    _attr_name = "De'Longhi Dedica reset today count"
+    _attr_name = "Reset today count"
     _attr_translation_key = "reset_today"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_reset_today"
-        self._attr_suggested_object_id = "delonghi_dedica_reset_today"
 
     async def async_press(self) -> None:
         """Reset today's brew counter."""

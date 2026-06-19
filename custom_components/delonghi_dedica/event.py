@@ -33,7 +33,7 @@ async def async_setup_entry(
 class CycleEvent(CoffeeCycleEntity, EventEntity):
     """A completed cycle, typed by its classification."""
 
-    _attr_name = "De'Longhi Dedica cycle"
+    _attr_name = "Cycle"
     _attr_translation_key = "cycle"
     _attr_icon = "mdi:coffee-maker"
     _attr_event_types = EVENT_TYPES
@@ -41,7 +41,6 @@ class CycleEvent(CoffeeCycleEntity, EventEntity):
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_cycle"
-        self._attr_suggested_object_id = "delonghi_dedica_cycle"
         self._last_ended_at: datetime | None = None
 
     async def async_added_to_hass(self) -> None:
