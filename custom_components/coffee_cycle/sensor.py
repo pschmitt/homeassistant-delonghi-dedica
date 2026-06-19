@@ -96,9 +96,7 @@ class LastDurationSensor(_CoffeeSensor):
 
 class LastEnergySensor(_CoffeeSensor):
     _attr_translation_key = "last_energy"
-    _attr_device_class = SensorDeviceClass.ENERGY
     _attr_native_unit_of_measurement = UnitOfEnergy.WATT_HOUR
-    _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:lightning-bolt-outline"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:

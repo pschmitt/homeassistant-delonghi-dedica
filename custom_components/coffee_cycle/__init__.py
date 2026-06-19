@@ -2,19 +2,59 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import voluptuous as vol
+
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import config_validation as cv
 
 from .const import (
+    CONF_ENTRY_ID,
     CONF_ENERGY_SENSOR,
     CONF_POWER_SENSOR,
+    CONF_RESET_TODAY,
+    CONF_RESET_TOTAL,
     DOMAIN,
     ISSUE_ENERGY_SENSOR_NOT_FOUND,
     ISSUE_POWER_SENSOR_NOT_FOUND,
     PLATFORMS,
+    SERVICE_RESET_COUNTERS,
 )
 from .tracker import CoffeeCycleTracker
+
+SERVICE_RESET_COUNTERS_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_ENTRY_ID): cv.string,
+        vol.Optional(CONF_RESET_TODAY, default=True): cv.boolean,
+        vol.Optional(CONF_RESET_TOTAL, default=False): cv.boolean,
+    }
+)
+
+
+async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    """Set up Coffee Cycle services."""
+    del config
+    hass.data.setdefault(DOMAIN, {})
+
+    async def async_reset_counters(call: ServiceCall) -> None:
+        entry_id = call.data.get(CONF_ENTRY_ID)
+        trackers = _trackers_for_service(hass, entry_id)
+        for tracker in trackers:
+            tracker.reset_counters(
+                reset_today=call.data[CONF_RESET_TODAY],
+                reset_total=call.data[CONF_RESET_TOTAL],
+            )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_RESET_COUNTERS,
+        async_reset_counters,
+        schema=SERVICE_RESET_COUNTERS_SCHEMA,
+    )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -80,3 +120,15 @@ def _check_sensor(hass: HomeAssistant, entry: ConfigEntry, entity_id: str, issue
         )
     else:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
+@callback
+def _trackers_for_service(hass: HomeAssistant, entry_id: str | None) -> list[CoffeeCycleTracker]:
+    trackers = [
+        tracker
+        for tracker in hass.data.get(DOMAIN, {}).values()
+        if isinstance(tracker, CoffeeCycleTracker)
+    ]
+    if entry_id is None:
+        return trackers
+    return [tracker for tracker in trackers if tracker.config_entry.entry_id == entry_id]

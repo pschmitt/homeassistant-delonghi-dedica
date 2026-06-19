@@ -14,6 +14,7 @@ where brewing, steaming, hot water, warm-up, and reheat pulses can overlap.
   cycle, which helps avoid counting steam/hot-water follow-up activity.
 - Tracks active cycle state, last classification, duration, and energy.
 - Exposes a today counter and total counter.
+- Exposes a reset button and a `coffee_cycle.reset_counters` service.
 - Provides config flow, options flow, diagnostics, translations, icons, and repairs.
 
 ## Detection Model
@@ -30,6 +31,25 @@ configured profile limits:
 
 Candidates that look like appliance activity but do not match the brew profile
 are classified as `steam_or_hot_water` or `ignored` with a reason attribute.
+
+## Service
+
+`coffee_cycle.reset_counters` resets counters for all Coffee Cycle entries, or
+for a single entry when `entry_id` is provided.
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `entry_id` | unset | Optional config entry ID to reset. |
+| `reset_today` | `true` | Reset the current-day counter. |
+| `reset_total` | `false` | Reset the lifetime counter. |
+
+## Development
+
+Run the pure profile tests without a full Home Assistant test environment:
+
+```sh
+python3 -m unittest
+```
 
 ## License
 

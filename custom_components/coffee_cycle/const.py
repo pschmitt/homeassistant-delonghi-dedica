@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.const import Platform
 
 DOMAIN = "coffee_cycle"
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
 CONF_POWER_SENSOR = "power_sensor"
 CONF_ENERGY_SENSOR = "energy_sensor"
@@ -23,6 +23,11 @@ CONF_SIGNATURE_MAX_W = "signature_max_w"
 CONF_SIGNATURE_CONFIRM_SECONDS = "signature_confirm_seconds"
 CONF_MIN_SIGNATURE_SECONDS = "min_signature_seconds"
 CONF_MAX_SIGNATURE_START_SECONDS = "max_signature_start_seconds"
+CONF_RESET_TODAY = "reset_today"
+CONF_RESET_TOTAL = "reset_total"
+CONF_ENTRY_ID = "entry_id"
+
+SERVICE_RESET_COUNTERS = "reset_counters"
 
 DEFAULT_START_THRESHOLD_W = 600.0
 DEFAULT_IDLE_THRESHOLD_W = 25.0

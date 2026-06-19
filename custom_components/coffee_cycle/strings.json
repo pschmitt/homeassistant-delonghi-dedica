@@ -47,6 +47,11 @@
     }
   },
   "entity": {
+    "button": {
+      "reset_today": {
+        "name": "Reset today count"
+      }
+    },
     "binary_sensor": {
       "brewing": {
         "name": "Brewing"

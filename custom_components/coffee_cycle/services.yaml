@@ -1,0 +1,24 @@
+reset_counters:
+  name: Reset counters
+  description: Reset Coffee Cycle brew counters for one entry or all entries.
+  fields:
+    entry_id:
+      name: Entry ID
+      description: Optional Coffee Cycle config entry ID. If omitted, all Coffee Cycle entries are reset.
+      required: false
+      selector:
+        text:
+    reset_today:
+      name: Reset today's count
+      description: Reset the current-day brew counter.
+      required: false
+      default: true
+      selector:
+        boolean:
+    reset_total:
+      name: Reset total count
+      description: Reset the lifetime brew counter.
+      required: false
+      default: false
+      selector:
+        boolean:

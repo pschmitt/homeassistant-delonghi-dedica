@@ -44,6 +44,7 @@ from .const import (
     DEFAULT_START_THRESHOLD_W,
 )
 from .models import CycleResult, Thresholds
+from .profile import classify_cycle
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -141,6 +142,16 @@ class CoffeeCycleTracker:
         self._roll_today()
         for listener in self._listeners:
             listener()
+
+    @callback
+    def reset_counters(self, *, reset_today: bool = True, reset_total: bool = False) -> None:
+        """Reset brew counters."""
+        self._roll_today()
+        if reset_today:
+            self.today_count = 0
+        if reset_total:
+            self.total_brews = 0
+        self._async_notify()
 
     async def async_start(self) -> None:
         """Start watching the configured power sensor."""
@@ -366,23 +377,14 @@ class CoffeeCycleTracker:
         self._async_notify()
 
     def _classify(self, duration_s: float, energy_wh: float | None) -> tuple[str, str]:
-        th = self.thresholds
-        if duration_s < th.min_duration_seconds:
-            return "ignored", "too_short"
-        if duration_s > th.max_duration_seconds:
-            return "ignored", "too_long"
-        if not self.signature_seen:
-            return "steam_or_hot_water", "missing_brew_signature"
-        if self.signature_started_after_s is not None and self.signature_started_after_s > th.max_signature_start_seconds:
-            return "steam_or_hot_water", "signature_too_late"
-        if self.signature_seconds < th.min_signature_seconds:
-            return "steam_or_hot_water", "signature_too_short"
-        if energy_wh is not None:
-            if energy_wh < th.min_energy_wh:
-                return "ignored", "energy_too_low"
-            if energy_wh > th.max_energy_wh:
-                return "steam_or_hot_water", "energy_too_high"
-        return "brew", "matched_profile"
+        return classify_cycle(
+            self.thresholds,
+            duration_s=duration_s,
+            energy_wh=energy_wh,
+            signature_seen=self.signature_seen,
+            signature_seconds=self.signature_seconds,
+            signature_started_after_s=self.signature_started_after_s,
+        )
 
     def _energy_kwh(self) -> float | None:
         entity_id = self.config_entry.data.get(CONF_ENERGY_SENSOR)
