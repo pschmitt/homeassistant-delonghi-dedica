@@ -236,18 +236,23 @@ class CoffeeCycleTracker:
             self._accumulate_features(now)
             self.current_power_w = _as_float(new_state)
             self._last_power_changed_at = now
-            self._record_sample(now, self.current_power_w)
+            current = _as_opt_float(new_state.attributes.get("current"))
+            voltage = _as_opt_float(new_state.attributes.get("voltage"))
+            self._record_sample(now, self.current_power_w, current, voltage)
             self._evaluate_power(self.current_power_w)
         self._async_notify()
 
     @callback
-    def _record_sample(self, now: datetime, power: float | None) -> None:
+    def _record_sample(
+        self, now: datetime, power: float | None, current: float | None, voltage: float | None
+    ) -> None:
         """Keep a rolling pre-roll buffer; collect samples while a cycle runs."""
         if power is None:
             return
-        self._preroll.append((now, power))
+        sample = (now, power, current, voltage)
+        self._preroll.append(sample)
         if self.active and self.debug_recording:
-            self._samples.append((now, power))
+            self._samples.append(sample)
 
     @callback
     def _evaluate_power(self, power: float | None) -> None:
@@ -332,7 +337,7 @@ class CoffeeCycleTracker:
         # is captured without dragging in the previous cycle (keeps trace files clean).
         if self.debug_recording:
             cutoff = now - timedelta(seconds=60)
-            self._samples = [(t, w) for t, w in self._preroll if t >= cutoff]
+            self._samples = [s for s in self._preroll if s[0] >= cutoff]
         _LOGGER.info("Coffee cycle started at %.1f W", self.max_power_w)
         self._async_notify()
 
@@ -524,7 +529,7 @@ class CoffeeCycleTracker:
                 "start_threshold_w": th.start_threshold_w,
                 "idle_confirm_seconds": th.idle_confirm_seconds,
             },
-            "samples": [{"t": round((t - t0).total_seconds(), 1), "w": w} for t, w in self._samples],
+            "samples": [_sample_dict(t0, t, w, i, v) for (t, w, i, v) in self._samples],
         }
         fname = f"{result.ended_at.strftime('%Y%m%dT%H%M%S')}_{result.classification}.json"
         path = Path(self.hass.config.path("delonghi_dedica_traces")) / fname
@@ -635,6 +640,23 @@ def _state_time(state: State) -> datetime:
     if changed.tzinfo is None:
         return dt_util.as_utc(changed)
     return changed.astimezone(UTC)
+
+
+def _as_opt_float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _sample_dict(t0: datetime, t: datetime, w: float, i: float | None, v: float | None) -> dict:
+    """One trace sample: time, power, current, and derived power factor.
+
+    pf = active / apparent = w / (v*i); ~1 for the resistive heater, <1 when the
+    inductive pump draws reactive current (the signal that reveals pump activity).
+    """
+    pf = round(w / (v * i), 3) if (i and v and i > 0 and v > 0) else None
+    return {"t": round((t - t0).total_seconds(), 1), "w": w, "i": i, "pf": pf}
 
 
 def _write_json(path: Path, data: dict) -> None:
