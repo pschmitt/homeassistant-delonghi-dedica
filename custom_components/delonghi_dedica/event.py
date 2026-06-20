@@ -4,7 +4,7 @@ Fires ``started`` immediately when a candidate cycle begins, then ``brewing`` th
 moment a brew is confirmed mid-cycle (the pump only runs to dispense, so this is
 an early positive verdict), and finally a completed-cycle event when it ends:
 ``brewed`` (past tense, the finished brew — distinct from in-progress
-``brewing``) / ``steam_or_hot_water`` / ``heating_up`` / ``ignored``. Steam and
+``brewing``) / ``steam`` / ``heating_up`` / ``ignored``. Steam and
 heat-ups have no early signal — they are decided by the absence of pump, i.e. at
 the end. The raw classification label is also in the event data as
 ``classification``. The clean trigger for automations without polling the sensors.
@@ -25,9 +25,9 @@ from .tracker import CoffeeCycleTracker
 
 # Lifecycle event types. Past tense "brewed" marks the *completed* brew, distinct
 # from the mid-cycle "brewing" in-progress signal. The classification label stays
-# "brew" (a noun, like steam_or_hot_water / heating_up); only the finished-cycle
+# "brew" (a noun, like steam / heating_up); only the finished-cycle
 # event is mapped to "brewed" for clear wording.
-EVENT_TYPES = ["started", "brewing", "brewed", "steam_or_hot_water", "heating_up", "flush", "ignored"]
+EVENT_TYPES = ["started", "brewing", "brewed", "steam", "heating_up", "flush", "ignored"]
 
 
 async def async_setup_entry(

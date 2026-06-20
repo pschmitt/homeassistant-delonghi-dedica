@@ -17,9 +17,7 @@ steam/heat-ups never show — their gaps fall to true zero).
 A no-pump cycle is then split by context: the pump floor can't tell steam from a
 heat-up (neither runs the pump), but a COLD machine (long idle) holding a
 sustained >1 kW plateau is warming up -> ``heating_up``; a WARM no-pump cycle is
-``steam_or_hot_water``.
-
-Classifications: ``brew`` / ``steam_or_hot_water`` / ``heating_up`` / ``ignored``.
+``steam``.
 
 Fallback (``pump_run_s is None`` — e.g. a meter that can't resolve the floor):
 warm/cold + shape heuristics. Once WARM, any heater-engaged cycle within
@@ -30,7 +28,7 @@ in this fallback warm STEAM is power-indistinguishable from a warm brew.
 - flush: the heating element never fires (low peak ~35-50 W) but the pump runs
   (water pushed through, no coffee). Heater-off + no pump -> ignored.
 
-Classifications: ``brew`` / ``steam_or_hot_water`` / ``heating_up`` / ``flush`` /
+Classifications: ``brew`` / ``steam`` / ``heating_up`` / ``flush`` /
 ``ignored``.
 """
 
@@ -58,7 +56,7 @@ def classify_cycle(
     # no pump signal we can't tell, so keep the legacy steam/hot-water label.
     if max_power_w < thresholds.flush_max_power_w:
         if pump_run_s is None:
-            return "steam_or_hot_water", "no_heater"
+            return "steam", "no_heater"
         if pump_run_s > 0:
             return "flush", "pump_only"
         return "ignored", "no_heater_no_pump"
@@ -93,12 +91,12 @@ def classify_cycle(
                     else "cold_no_pump"
                 )
                 return "heating_up", reason
-            return "steam_or_hot_water", "no_pump"
+            return "steam", "no_pump"
         # The pump ran: water was dispensed.
         if duration_s > thresholds.max_duration_seconds:
-            return "steam_or_hot_water", "long_dispense"
+            return "steam", "long_dispense"
         if over_energy:
-            return "steam_or_hot_water", "energy_too_high"
+            return "steam", "energy_too_high"
         return "brew", "pump_detected" if pumped else "pump_chopped"
 
     # Warm = the machine was used recently (short idle before this cycle). Unknown
@@ -109,13 +107,13 @@ def classify_cycle(
         # Not a warm-up. A heater-engaged cycle in shot-duration bounds is a brew;
         # a very long one is steam / hot water.
         if duration_s > thresholds.max_duration_seconds:
-            return "steam_or_hot_water", "plateau_too_long"
+            return "steam", "plateau_too_long"
         if duration_s < thresholds.min_duration_seconds:
             return "ignored", "too_short"
         if max_power_w < thresholds.brew_min_peak_w:
-            return "steam_or_hot_water", "no_brew_signature"
+            return "steam", "no_brew_signature"
         if over_energy:
-            return "steam_or_hot_water", "energy_too_high"
+            return "steam", "energy_too_high"
         return "brew", "warm_brew"
 
     # Cold machine: a sustained >1 kW plateau is the warm-up.
@@ -128,6 +126,6 @@ def classify_cycle(
         return "ignored", "too_long"
     if transitions >= thresholds.brew_min_transitions and max_power_w >= thresholds.brew_min_peak_w:
         if over_energy:
-            return "steam_or_hot_water", "energy_too_high"
+            return "steam", "energy_too_high"
         return "brew", "matched_profile"
-    return "steam_or_hot_water", "no_brew_signature"
+    return "steam", "no_brew_signature"

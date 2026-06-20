@@ -109,7 +109,7 @@ class TestProfileClassification(unittest.TestCase):
                 THRESHOLDS, duration_s=200.0, energy_wh=20.0, max_power_w=1380.0,
                 transitions=1, max_high_run_s=40.0, idle_before_s=WARM,
             ),
-            ("steam_or_hot_water", "plateau_too_long"),
+            ("steam", "plateau_too_long"),
         )
 
     def test_warm_too_short_is_ignored(self) -> None:
@@ -127,7 +127,7 @@ class TestProfileClassification(unittest.TestCase):
                 THRESHOLDS, duration_s=120.0, energy_wh=35.0, max_power_w=1400.0,
                 transitions=10, max_high_run_s=3.0, idle_before_s=WARM,
             ),
-            ("steam_or_hot_water", "energy_too_high"),
+            ("steam", "energy_too_high"),
         )
 
     # --- cold machine: sustained plateau = heating up, choppy = brew ---
@@ -168,7 +168,7 @@ class TestProfileClassification(unittest.TestCase):
                 THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
                 transitions=0, max_high_run_s=0.0, idle_before_s=WARM,
             ),
-            ("steam_or_hot_water", "no_heater"),
+            ("steam", "no_heater"),
         )
 
     def test_flush_is_pump_only_low_power(self) -> None:
@@ -239,7 +239,7 @@ class TestProfileClassification(unittest.TestCase):
                 THRESHOLDS, duration_s=60.0, energy_wh=20.0, max_power_w=1389.0,
                 transitions=2, max_high_run_s=16.0, idle_before_s=WARM, pump_run_s=0.0,
             ),
-            ("steam_or_hot_water", "no_pump"),
+            ("steam", "no_pump"),
         )
 
     def test_cold_heatup_without_pump_is_heating_up(self) -> None:
@@ -271,7 +271,7 @@ class TestProfileClassification(unittest.TestCase):
                 THRESHOLDS, duration_s=200.0, energy_wh=12.0, max_power_w=1380.0,
                 transitions=4, max_high_run_s=3.0, idle_before_s=WARM, pump_run_s=30.0,
             ),
-            ("steam_or_hot_water", "long_dispense"),
+            ("steam", "long_dispense"),
         )
 
     def test_pump_but_too_short_is_ignored(self) -> None:
@@ -307,7 +307,7 @@ class TestProfileClassification(unittest.TestCase):
                 transitions=2, max_high_run_s=16.0, idle_before_s=WARM,
                 pump_run_s=0.8, pump_chops=0,
             ),
-            ("steam_or_hot_water", "no_pump"),
+            ("steam", "no_pump"),
         )
 
     def test_pump_seconds_still_win_without_chops(self) -> None:

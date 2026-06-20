@@ -392,7 +392,14 @@ class CoffeeCycleTracker:
             return
 
         if self.in_cooldown:
-            self._cancel_start_timer()
+            # A pump-only flush during cooldown is genuine new activity (its pump
+            # signature is distinct from the heater cycle that just ended), so let
+            # it start — flushes often follow a steam/brew inside the cooldown. Keep
+            # suppressing heater re-triggers (the cycle tail / back-to-back merge).
+            if self._in_pump_band(power, self.current_i, self.current_pf):
+                self._schedule_start()
+            else:
+                self._cancel_start_timer()
             return
 
         if self._is_candidate_power():
