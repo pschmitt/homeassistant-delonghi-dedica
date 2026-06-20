@@ -64,6 +64,7 @@ class StateSensor(_CoffeeSensor):
 
 class LastClassificationSensor(_CoffeeSensor):
     _attr_icon = "mdi:tag-outline"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker, "last_classification", "Last classification")
@@ -98,6 +99,7 @@ class LastDurationSensor(_CoffeeSensor):
     _attr_native_unit_of_measurement = UnitOfTime.SECONDS
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:timer-outline"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker, "last_duration", "Last duration")
@@ -110,6 +112,7 @@ class LastDurationSensor(_CoffeeSensor):
 class LastEnergySensor(_CoffeeSensor):
     _attr_native_unit_of_measurement = UnitOfEnergy.WATT_HOUR
     _attr_icon = "mdi:lightning-bolt-outline"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker, "last_energy", "Last energy")
@@ -122,6 +125,7 @@ class LastEnergySensor(_CoffeeSensor):
 
 class LastShotSizeSensor(_CoffeeSensor):
     _attr_icon = "mdi:cup"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker, "last_shot_size", "Last shot size")
