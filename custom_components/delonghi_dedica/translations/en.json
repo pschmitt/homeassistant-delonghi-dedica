@@ -62,6 +62,11 @@
         "name": "Cycle"
       }
     },
+    "switch": {
+      "debug_recording": {
+        "name": "Debug recording"
+      }
+    },
     "sensor": {
       "state": {
         "name": "State"

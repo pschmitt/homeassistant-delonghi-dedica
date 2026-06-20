@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import logging
+from collections import deque
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, State, callback
@@ -95,6 +98,11 @@ class CoffeeCycleTracker:
         self.signature_seconds = 0.0
         self.signature_started_after_s: float | None = None
         self.current_power_w: float | None = None
+
+        # debug trace recording (toggled by the switch entity)
+        self.debug_recording = False
+        self._preroll: deque[tuple[datetime, float]] = deque(maxlen=120)
+        self._samples: list[tuple[datetime, float]] = []
 
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list[Callable[[], None]] = []
@@ -217,8 +225,18 @@ class CoffeeCycleTracker:
             self._accumulate_features(now)
             self.current_power_w = _as_float(new_state)
             self._last_power_changed_at = now
+            self._record_sample(now, self.current_power_w)
             self._evaluate_power(self.current_power_w)
         self._async_notify()
+
+    @callback
+    def _record_sample(self, now: datetime, power: float | None) -> None:
+        """Keep a rolling pre-roll buffer; collect samples while a cycle runs."""
+        if power is None:
+            return
+        self._preroll.append((now, power))
+        if self.active and self.debug_recording:
+            self._samples.append((now, power))
 
     @callback
     def _evaluate_power(self, power: float | None) -> None:
@@ -292,6 +310,10 @@ class CoffeeCycleTracker:
         self._last_power_changed_at = dt_util.utcnow()
         self._signature_band_started_at = None
         self._cooldown_until = None
+        # Seed recording from the pre-roll buffer so the low-power onset ramp
+        # (below the start threshold) is captured, not just from start onwards.
+        if self.debug_recording:
+            self._samples = [(t, w) for t, w in self._preroll]
         _LOGGER.info("Coffee cycle started at %.1f W", self.max_power_w)
         self._async_notify()
 
@@ -423,6 +445,10 @@ class CoffeeCycleTracker:
             self.today_count += 1
             self.total_brews += 1
 
+        if self.debug_recording and self._samples:
+            self._dump_trace(self.last_result)
+        self._samples = []
+
         _LOGGER.info(
             "Coffee cycle finished: %s (%s, %.0fs, %sWh)",
             classification,
@@ -443,6 +469,47 @@ class CoffeeCycleTracker:
         if not self.active:
             self._evaluate_power(self.current_power_w)
         self._async_notify()
+
+    @callback
+    def _dump_trace(self, result: CycleResult | None) -> None:
+        """Write the captured cycle's full power curve to a JSON file.
+
+        For tuning misclassifications: the samples include the pre-start onset
+        ramp, the per-second power, the resulting features/classification, and the
+        thresholds in effect. Same shape as docs/power-traces.
+        """
+        if result is None or not self._samples:
+            return
+        t0 = self._samples[0][0]
+        th = self.thresholds
+        data = {
+            "captured": result.ended_at.isoformat(),
+            "classification": result.classification,
+            "reason": result.reason,
+            "duration_s": round(result.duration_s, 1),
+            "energy_wh": result.energy_wh,
+            "features": {
+                "max_power_w": round(result.max_power_w),
+                "transitions": result.transitions,
+                "max_high_run_s": round(result.max_high_run_s, 1),
+                "low_power_seconds": round(result.low_power_seconds, 1),
+            },
+            "thresholds": {
+                "flush_max_power_w": th.flush_max_power_w,
+                "high_power_w": th.high_power_w,
+                "transition_high_w": th.transition_high_w,
+                "sustained_heat_run_seconds": th.sustained_heat_run_seconds,
+                "brew_min_transitions": th.brew_min_transitions,
+                "brew_min_peak_w": th.brew_min_peak_w,
+                "start_threshold_w": th.start_threshold_w,
+                "idle_confirm_seconds": th.idle_confirm_seconds,
+            },
+            "samples": [{"t": round((t - t0).total_seconds(), 1), "w": w} for t, w in self._samples],
+        }
+        fname = f"{result.ended_at.strftime('%Y%m%dT%H%M%S')}_{result.classification}.json"
+        path = Path(self.hass.config.path("delonghi_dedica_traces")) / fname
+        self.hass.async_add_executor_job(_write_json, path, data)
+        _LOGGER.info("Coffee cycle trace written: %s", path)
 
     def _classify(self, duration_s: float, energy_wh: float | None) -> tuple[str, str]:
         return classify_cycle(
@@ -543,3 +610,9 @@ def _state_time(state: State) -> datetime:
     if changed.tzinfo is None:
         return dt_util.as_utc(changed)
     return changed.astimezone(UTC)
+
+
+def _write_json(path: Path, data: dict) -> None:
+    """Write a debug trace file (runs in the executor)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")

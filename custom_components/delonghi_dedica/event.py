@@ -1,8 +1,9 @@
 """Event entity for De'Longhi Dedica.
 
-Fires once per completed cycle, with the classification as the event type — the
-clean way to trigger automations ("a coffee was brewed") without polling the
-last-classification sensor.
+Fires ``started`` immediately when a candidate cycle begins (early signal), and
+the classification (``brew`` / ``steam_or_hot_water`` / ``ignored``) when it ends
+— a cycle can only be typed once complete. The clean trigger for automations
+without polling the last-classification sensor.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from .const import DOMAIN
 from .entity import CoffeeCycleEntity
 from .tracker import CoffeeCycleTracker
 
-EVENT_TYPES = ["brew", "steam_or_hot_water", "ignored"]
+EVENT_TYPES = ["started", "brew", "steam_or_hot_water", "ignored"]
 
 
 async def async_setup_entry(
@@ -31,7 +32,7 @@ async def async_setup_entry(
 
 
 class CycleEvent(CoffeeCycleEntity, EventEntity):
-    """A completed cycle, typed by its classification."""
+    """Cycle lifecycle: a ``started`` event at onset, classification at the end."""
 
     _attr_name = "Cycle"
     _attr_translation_key = "cycle"
@@ -41,18 +42,33 @@ class CycleEvent(CoffeeCycleEntity, EventEntity):
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_cycle"
+        self._last_started_at: datetime | None = None
         self._last_ended_at: datetime | None = None
 
     async def async_added_to_hass(self) -> None:
-        # Restore the last fired event, and baseline on the current result so we
-        # don't re-fire for a cycle that completed before this entity loaded.
+        # Restore the last fired event, and baseline so we don't re-fire for a
+        # cycle that started/completed before this entity loaded.
         await EventEntity.async_added_to_hass(self)
+        self._last_started_at = self.tracker.started_at
         result = self.tracker.last_result
         self._last_ended_at = result.ended_at if result else None
         self.async_on_remove(self.tracker.async_add_listener(self._on_tracker_update))
 
     @callback
     def _on_tracker_update(self) -> None:
+        # Early signal: a new candidate cycle just began.
+        started_at = self.tracker.started_at
+        if self.tracker.active and started_at is not None and started_at != self._last_started_at:
+            self._last_started_at = started_at
+            self._trigger_event(
+                "started",
+                {
+                    "started_at": started_at.isoformat(),
+                    "power_w": self.tracker.current_power_w,
+                },
+            )
+
+        # Final classification once the cycle completes.
         result = self.tracker.last_result
         if result is not None and result.ended_at != self._last_ended_at:
             self._last_ended_at = result.ended_at

@@ -18,6 +18,9 @@
       "last_transitions": "mdi:sine-wave",
       "last_high_run": "mdi:chart-bell-curve-cumulative",
       "last_reason": "mdi:information-outline"
+    },
+    "switch": {
+      "debug_recording": "mdi:record-rec"
     }
   }
 }
