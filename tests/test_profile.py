@@ -58,6 +58,9 @@ THRESHOLDS = Thresholds(
     brew_min_transitions=4,
     brew_min_peak_w=800.0,
     warm_window_seconds=900.0,
+    pump_floor_min_w=10.0,
+    pump_floor_max_w=150.0,
+    brew_min_pump_seconds=2.0,
 )
 
 WARM = 60.0     # idle seconds before the cycle: machine recently used
@@ -162,6 +165,68 @@ class TestProfileClassification(unittest.TestCase):
             classify_cycle(
                 THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
                 transitions=0, max_high_run_s=0.0, idle_before_s=WARM,
+            ),
+            ("steam_or_hot_water", "no_heater"),
+        )
+
+    # --- pump-floor signal (coherent 2PM feed): pump ran => brew; none => steam ---
+
+    def test_pump_run_makes_a_brew(self) -> None:
+        # Double brew: heater + ~8 s of ~42 W pump floor in the heater-off gaps.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=28.0, energy_wh=8.5, max_power_w=1389.0,
+                transitions=2, max_high_run_s=22.0, idle_before_s=WARM, pump_run_s=8.0,
+            ),
+            ("brew", "pump_detected"),
+        )
+
+    def test_warm_steam_without_pump_is_steam(self) -> None:
+        # The old caveat: warm steam looked like a warm brew. The pump never ran
+        # (heater-only, gaps at true zero) -> correctly steam now.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=60.0, energy_wh=20.0, max_power_w=1389.0,
+                transitions=2, max_high_run_s=16.0, idle_before_s=WARM, pump_run_s=0.0,
+            ),
+            ("steam_or_hot_water", "no_pump"),
+        )
+
+    def test_cold_heatup_without_pump_is_steam(self) -> None:
+        # Cold warm-up: heater plateau, no pump.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=16.0, energy_wh=5.5, max_power_w=1374.0,
+                transitions=1, max_high_run_s=12.0, idle_before_s=COLD, pump_run_s=0.0,
+            ),
+            ("steam_or_hot_water", "no_pump"),
+        )
+
+    def test_pump_but_too_long_is_hot_water(self) -> None:
+        # Long water dispense: pump ran but beyond brew bounds.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=200.0, energy_wh=12.0, max_power_w=1380.0,
+                transitions=4, max_high_run_s=3.0, idle_before_s=WARM, pump_run_s=30.0,
+            ),
+            ("steam_or_hot_water", "long_dispense"),
+        )
+
+    def test_pump_but_too_short_is_ignored(self) -> None:
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=6.0, energy_wh=0.5, max_power_w=1300.0,
+                transitions=2, max_high_run_s=1.0, idle_before_s=WARM, pump_run_s=3.0,
+            ),
+            ("ignored", "too_short"),
+        )
+
+    def test_flush_still_no_heater_even_with_pump(self) -> None:
+        # A flush is pump-only (no heater) -> the flush gate wins before pump logic.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
+                transitions=0, max_high_run_s=0.0, idle_before_s=WARM, pump_run_s=12.0,
             ),
             ("steam_or_hot_water", "no_heater"),
         )

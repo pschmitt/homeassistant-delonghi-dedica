@@ -40,6 +40,10 @@ CONF_SUSTAINED_HEAT_RUN_SECONDS = "sustained_heat_run_seconds"
 CONF_BREW_MIN_TRANSITIONS = "brew_min_transitions"
 CONF_BREW_MIN_PEAK_W = "brew_min_peak_w"
 CONF_WARM_WINDOW_SECONDS = "warm_window_seconds"
+# Pump detection (2026-06 — coherent 2PM feed)
+CONF_PUMP_FLOOR_MIN_W = "pump_floor_min_w"
+CONF_PUMP_FLOOR_MAX_W = "pump_floor_max_w"
+CONF_BREW_MIN_PUMP_SECONDS = "brew_min_pump_seconds"
 CONF_RESET_TODAY = "reset_today"
 CONF_RESET_TOTAL = "reset_total"
 CONF_ENTRY_ID = "entry_id"
@@ -73,6 +77,11 @@ DEFAULT_SUSTAINED_HEAT_RUN_SECONDS = PARAMS["sustained_heat_run_seconds"]
 DEFAULT_BREW_MIN_TRANSITIONS = PARAMS["brew_min_transitions"]
 DEFAULT_BREW_MIN_PEAK_W = PARAMS["brew_min_peak_w"]
 DEFAULT_WARM_WINDOW_SECONDS = PARAMS["warm_window_seconds"]
+
+# --- pump detection (2026-06 — coherent 2PM feed) ---
+DEFAULT_PUMP_FLOOR_MIN_W = PARAMS["pump_floor_min_w"]
+DEFAULT_PUMP_FLOOR_MAX_W = PARAMS["pump_floor_max_w"]
+DEFAULT_BREW_MIN_PUMP_SECONDS = PARAMS["brew_min_pump_seconds"]
 
 ISSUE_POWER_SENSOR_NOT_FOUND = "power_sensor_not_found"
 ISSUE_ENERGY_SENSOR_NOT_FOUND = "energy_sensor_not_found"

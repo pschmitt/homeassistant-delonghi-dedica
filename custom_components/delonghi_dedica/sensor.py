@@ -31,6 +31,7 @@ async def async_setup_entry(
             LastMaxPowerSensor(tracker),
             LastTransitionsSensor(tracker),
             LastHighRunSensor(tracker),
+            LastPumpRunSensor(tracker),
             LastReasonSensor(tracker),
         ]
     )
@@ -81,6 +82,7 @@ class LastClassificationSensor(_CoffeeSensor):
             "transitions": result.transitions,
             "max_high_run_s": result.max_high_run_s,
             "low_power_seconds": result.low_power_seconds,
+            "pump_run_s": result.pump_run_s,
         }
 
 
@@ -184,6 +186,24 @@ class LastHighRunSensor(_CoffeeSensor):
     def native_value(self) -> float | None:
         result = self.tracker.last_result
         return round(result.max_high_run_s, 1) if result else None
+
+
+class LastPumpRunSensor(_CoffeeSensor):
+    """Seconds the pump ran (heater-off-gap floor) — the brew-vs-steam signal."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:water-pump"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker, "last_pump_run", "Last pump run")
+
+    @property
+    def native_value(self) -> float | None:
+        result = self.tracker.last_result
+        return round(result.pump_run_s, 1) if result else None
 
 
 class LastReasonSensor(_CoffeeSensor):

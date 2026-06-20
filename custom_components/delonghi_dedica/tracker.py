@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BREW_MIN_PEAK_W,
+    CONF_BREW_MIN_PUMP_SECONDS,
     CONF_BREW_MIN_TRANSITIONS,
     CONF_COOLDOWN_SECONDS,
     CONF_ENERGY_SENSOR,
@@ -31,6 +32,8 @@ from .const import (
     CONF_MIN_ENERGY_WH,
     CONF_MIN_SIGNATURE_SECONDS,
     CONF_POWER_SENSOR,
+    CONF_PUMP_FLOOR_MAX_W,
+    CONF_PUMP_FLOOR_MIN_W,
     CONF_SIGNATURE_CONFIRM_SECONDS,
     CONF_SIGNATURE_MAX_W,
     CONF_SIGNATURE_MIN_W,
@@ -40,6 +43,7 @@ from .const import (
     CONF_TRANSITION_HIGH_W,
     CONF_WARM_WINDOW_SECONDS,
     DEFAULT_BREW_MIN_PEAK_W,
+    DEFAULT_BREW_MIN_PUMP_SECONDS,
     DEFAULT_BREW_MIN_TRANSITIONS,
     DEFAULT_COOLDOWN_SECONDS,
     DEFAULT_FLUSH_MAX_POWER_W,
@@ -53,6 +57,8 @@ from .const import (
     DEFAULT_MIN_DURATION_SECONDS,
     DEFAULT_MIN_ENERGY_WH,
     DEFAULT_MIN_SIGNATURE_SECONDS,
+    DEFAULT_PUMP_FLOOR_MAX_W,
+    DEFAULT_PUMP_FLOOR_MIN_W,
     DEFAULT_SIGNATURE_CONFIRM_SECONDS,
     DEFAULT_SIGNATURE_MAX_W,
     DEFAULT_SIGNATURE_MIN_W,
@@ -98,6 +104,9 @@ class CoffeeCycleTracker:
         self.transitions = 0
         self.max_high_run_s = 0.0
         self.low_power_seconds = 0.0
+        # pump-floor feature: seconds power sat in the pump band (heater-off-gap
+        # floor) -> the inductive pump was running -> water was dispensed.
+        self.pump_run_s = 0.0
         self._cur_high_run_s = 0.0
         self._was_high = False
         self.signature_seen = False
@@ -150,6 +159,9 @@ class CoffeeCycleTracker:
             brew_min_transitions=int(opt.get(CONF_BREW_MIN_TRANSITIONS, DEFAULT_BREW_MIN_TRANSITIONS)),
             brew_min_peak_w=float(opt.get(CONF_BREW_MIN_PEAK_W, DEFAULT_BREW_MIN_PEAK_W)),
             warm_window_seconds=float(opt.get(CONF_WARM_WINDOW_SECONDS, DEFAULT_WARM_WINDOW_SECONDS)),
+            pump_floor_min_w=float(opt.get(CONF_PUMP_FLOOR_MIN_W, DEFAULT_PUMP_FLOOR_MIN_W)),
+            pump_floor_max_w=float(opt.get(CONF_PUMP_FLOOR_MAX_W, DEFAULT_PUMP_FLOOR_MAX_W)),
+            brew_min_pump_seconds=float(opt.get(CONF_BREW_MIN_PUMP_SECONDS, DEFAULT_BREW_MIN_PUMP_SECONDS)),
         )
 
     @property
@@ -327,6 +339,7 @@ class CoffeeCycleTracker:
         self.transitions = 0
         self.max_high_run_s = 0.0
         self.low_power_seconds = 0.0
+        self.pump_run_s = 0.0
         self._cur_high_run_s = 0.0
         self._was_high = float(self.current_power_w or 0.0) > self.thresholds.transition_high_w
         self.start_energy_kwh = self._energy_kwh()
@@ -407,6 +420,10 @@ class CoffeeCycleTracker:
         th = self.thresholds
         if power < th.low_power_w:
             self.low_power_seconds += dt
+        # Pump floor: a low non-zero band (heater off, pump pushing water). Present
+        # during a brew/hot-water, absent during steam/heat-up (gaps go to zero).
+        if th.pump_floor_min_w <= power <= th.pump_floor_max_w:
+            self.pump_run_s += dt
         if power > th.high_power_w:
             self._cur_high_run_s += dt
             self.max_high_run_s = max(self.max_high_run_s, self._cur_high_run_s)
@@ -454,6 +471,7 @@ class CoffeeCycleTracker:
             transitions=self.transitions,
             max_high_run_s=self.max_high_run_s,
             low_power_seconds=self.low_power_seconds,
+            pump_run_s=self.pump_run_s,
             signature_seen=self.signature_seen,
             signature_seconds=self.signature_seconds,
             signature_started_after_s=self.signature_started_after_s,
@@ -518,6 +536,7 @@ class CoffeeCycleTracker:
                 "transitions": result.transitions,
                 "max_high_run_s": round(result.max_high_run_s, 1),
                 "low_power_seconds": round(result.low_power_seconds, 1),
+                "pump_run_s": round(result.pump_run_s, 1),
             },
             "thresholds": {
                 "flush_max_power_w": th.flush_max_power_w,
@@ -526,6 +545,9 @@ class CoffeeCycleTracker:
                 "sustained_heat_run_seconds": th.sustained_heat_run_seconds,
                 "brew_min_transitions": th.brew_min_transitions,
                 "brew_min_peak_w": th.brew_min_peak_w,
+                "pump_floor_min_w": th.pump_floor_min_w,
+                "pump_floor_max_w": th.pump_floor_max_w,
+                "brew_min_pump_seconds": th.brew_min_pump_seconds,
                 "start_threshold_w": th.start_threshold_w,
                 "idle_confirm_seconds": th.idle_confirm_seconds,
             },
@@ -545,6 +567,7 @@ class CoffeeCycleTracker:
             transitions=self.transitions,
             max_high_run_s=self.max_high_run_s,
             idle_before_s=self.idle_before_s,
+            pump_run_s=self.pump_run_s,
         )
 
     def _energy_kwh(self) -> float | None:

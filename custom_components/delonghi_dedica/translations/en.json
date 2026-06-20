@@ -95,6 +95,9 @@
       "last_high_run": {
         "name": "Last sustained heating"
       },
+      "last_pump_run": {
+        "name": "Last pump run"
+      },
       "last_reason": {
         "name": "Last reason"
       }

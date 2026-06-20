@@ -20,6 +20,9 @@ class CycleResult:
     transitions: int
     max_high_run_s: float
     low_power_seconds: float
+    # pump-floor feature: seconds the (inductive) pump ran in heater-off gaps
+    # (2026-06 — the signal that separates a brew from steam/heat-up)
+    pump_run_s: float
     # legacy signature-band features (kept for diagnostics; no longer drive verdict)
     signature_seen: bool
     signature_seconds: float
@@ -54,3 +57,7 @@ class Thresholds:
     brew_min_transitions: int
     brew_min_peak_w: float
     warm_window_seconds: float
+    # pump detection (2026-06 — coherent 2PM feed)
+    pump_floor_min_w: float
+    pump_floor_max_w: float
+    brew_min_pump_seconds: float

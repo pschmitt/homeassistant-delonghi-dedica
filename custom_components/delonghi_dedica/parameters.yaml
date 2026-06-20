@@ -53,6 +53,19 @@ brew_min_peak_w: 800.0
 # element flat-out ~22 s, identical in shape to a heat-up). ~thermoblock cool time.
 warm_window_seconds: 900.0
 
+# --- pump detection (the 2PM Gen4 coherent-feed signal, 2026-06) ---
+# The vibratory pump runs only while water is pushed through (a brew or hot
+# water), drawing a low ~40 W floor (pf ~0.67, i ~0.3 A) that shows up in the
+# heater-OFF gaps. Steam and heat-ups are heater-only, so their gaps fall to
+# true zero — no floor. We count seconds spent in the pump band [min,max] W;
+# more than brew_min_pump_seconds => the pump ran => water was dispensed.
+# This is the direct signal that finally separates a brew from steam/heat-up
+# (which power *shape* alone cannot). Needs the coherent 1 Hz feed; see
+# /config/coffee_cycle_traces/README.md (2PM Gen4 traces, 2026-06-20).
+pump_floor_min_w: 10.0
+pump_floor_max_w: 150.0
+brew_min_pump_seconds: 2.0
+
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0
 signature_max_w: 300.0
