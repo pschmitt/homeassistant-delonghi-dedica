@@ -43,6 +43,11 @@ sustained_heat_run_seconds: 6.0
 brew_min_transitions: 4
 # A brew also spikes high (heater recovering temp).
 brew_min_peak_w: 800.0
+# Warm/cold context: a sustained >1 kW plateau is a heat-up ONLY when the machine
+# was cold (idle longer than this before the cycle). When warm (idle shorter), the
+# plateau is the thermoblock saturating during a brew (a Dedica double runs the
+# element flat-out ~22 s, identical in shape to a heat-up). ~thermoblock cool time.
+warm_window_seconds: 900.0
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0

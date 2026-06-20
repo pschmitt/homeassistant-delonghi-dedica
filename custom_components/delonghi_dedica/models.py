@@ -53,3 +53,4 @@ class Thresholds:
     sustained_heat_run_seconds: float
     brew_min_transitions: int
     brew_min_peak_w: float
+    warm_window_seconds: float

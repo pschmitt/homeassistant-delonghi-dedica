@@ -38,6 +38,7 @@ from .const import (
     CONF_START_THRESHOLD_W,
     CONF_SUSTAINED_HEAT_RUN_SECONDS,
     CONF_TRANSITION_HIGH_W,
+    CONF_WARM_WINDOW_SECONDS,
     DEFAULT_BREW_MIN_PEAK_W,
     DEFAULT_BREW_MIN_TRANSITIONS,
     DEFAULT_COOLDOWN_SECONDS,
@@ -59,6 +60,7 @@ from .const import (
     DEFAULT_START_THRESHOLD_W,
     DEFAULT_SUSTAINED_HEAT_RUN_SECONDS,
     DEFAULT_TRANSITION_HIGH_W,
+    DEFAULT_WARM_WINDOW_SECONDS,
 )
 from .models import CycleResult, Thresholds
 from .profile import classify_cycle
@@ -98,6 +100,10 @@ class CoffeeCycleTracker:
         self.signature_seconds = 0.0
         self.signature_started_after_s: float | None = None
         self.current_power_w: float | None = None
+
+        # warm/cold context: idle time before the current cycle started
+        self.idle_before_s: float | None = None
+        self._last_activity_end: datetime | None = None
 
         # debug trace recording (toggled by the switch entity)
         self.debug_recording = False
@@ -139,6 +145,7 @@ class CoffeeCycleTracker:
             sustained_heat_run_seconds=float(opt.get(CONF_SUSTAINED_HEAT_RUN_SECONDS, DEFAULT_SUSTAINED_HEAT_RUN_SECONDS)),
             brew_min_transitions=int(opt.get(CONF_BREW_MIN_TRANSITIONS, DEFAULT_BREW_MIN_TRANSITIONS)),
             brew_min_peak_w=float(opt.get(CONF_BREW_MIN_PEAK_W, DEFAULT_BREW_MIN_PEAK_W)),
+            warm_window_seconds=float(opt.get(CONF_WARM_WINDOW_SECONDS, DEFAULT_WARM_WINDOW_SECONDS)),
         )
 
     @property
@@ -294,6 +301,13 @@ class CoffeeCycleTracker:
     @callback
     def _start_cycle(self) -> None:
         now = dt_util.utcnow()
+        # How long was the machine idle before this cycle? Short => warm (a plateau
+        # is a brew); long => cold (a plateau is the warm-up). None on first cycle.
+        self.idle_before_s = (
+            (now - self._last_activity_end).total_seconds()
+            if self._last_activity_end is not None
+            else None
+        )
         self.active = True
         self.started_at = now
         self.ended_at = None
@@ -437,6 +451,7 @@ class CoffeeCycleTracker:
         )
         self.active = False
         self.ended_at = ended_at
+        self._last_activity_end = ended_at
         self._cancel_all_timers()
         self._cooldown_until = ended_at + timedelta(seconds=self.thresholds.cooldown_seconds)
 
@@ -519,6 +534,7 @@ class CoffeeCycleTracker:
             max_power_w=self.max_power_w,
             transitions=self.transitions,
             max_high_run_s=self.max_high_run_s,
+            idle_before_s=self.idle_before_s,
         )
 
     def _energy_kwh(self) -> float | None:
@@ -593,6 +609,10 @@ class CoffeeCycleTracker:
         if today:
             self.today = datetime.fromisoformat(today).date()
         self.last_result = last_result
+        # Restore warm/cold baseline so the first cycle after a restart isn't
+        # wrongly treated as a cold start.
+        if last_result is not None:
+            self._last_activity_end = last_result.ended_at
 
 
 def _as_float(state: State | None) -> float | None:
