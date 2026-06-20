@@ -94,6 +94,15 @@ pump_i_min: 0.20
 pump_i_max: 0.45
 pump_pf_min: 0.50
 pump_pf_max: 0.72
+# Flush start. A flush is pump-only (never crosses the 300 W heater start
+# threshold) and its vibratory pump pulses to ~0 W between strokes, so at 1 Hz it
+# is intermittent — it can't be confirmed by "continuous power for N seconds" the
+# way a heater cycle is. Instead, start a (flush) cycle once this many gated
+# pump-band strokes are seen, each within pump_window_seconds of the previous one.
+# 3 strokes guards against a single stray pump-band sample; the pump gate already
+# keeps heater ramp transients from counting.
+flush_start_strokes: 3
+pump_window_seconds: 4.0
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0

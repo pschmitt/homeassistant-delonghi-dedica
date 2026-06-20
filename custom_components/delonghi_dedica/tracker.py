@@ -35,10 +35,12 @@ from .const import (
     CONF_POWER_SENSOR,
     CONF_PUMP_FLOOR_MAX_W,
     CONF_PUMP_FLOOR_MIN_W,
+    CONF_FLUSH_START_STROKES,
     CONF_PUMP_I_MAX,
     CONF_PUMP_I_MIN,
     CONF_PUMP_PF_MAX,
     CONF_PUMP_PF_MIN,
+    CONF_PUMP_WINDOW_SECONDS,
     CONF_SIGNATURE_CONFIRM_SECONDS,
     CONF_SIGNATURE_MAX_W,
     CONF_SIGNATURE_MIN_W,
@@ -65,10 +67,12 @@ from .const import (
     DEFAULT_MIN_SIGNATURE_SECONDS,
     DEFAULT_PUMP_FLOOR_MAX_W,
     DEFAULT_PUMP_FLOOR_MIN_W,
+    DEFAULT_FLUSH_START_STROKES,
     DEFAULT_PUMP_I_MAX,
     DEFAULT_PUMP_I_MIN,
     DEFAULT_PUMP_PF_MAX,
     DEFAULT_PUMP_PF_MIN,
+    DEFAULT_PUMP_WINDOW_SECONDS,
     DEFAULT_SIGNATURE_CONFIRM_SECONDS,
     DEFAULT_SIGNATURE_MAX_W,
     DEFAULT_SIGNATURE_MIN_W,
@@ -137,6 +141,10 @@ class CoffeeCycleTracker:
         # signature gate. Kept in lockstep with current_power_w.
         self.current_i: float | None = None
         self.current_pf: float | None = None
+        # Flush start: count gated pump-band strokes in a rolling window while idle
+        # (a flush's pump pulses, so it can't be confirmed by continuous power).
+        self._pump_strokes = 0
+        self._last_pump_at: datetime | None = None
 
         # warm/cold context: idle time before the current cycle started
         self.idle_before_s: float | None = None
@@ -191,6 +199,8 @@ class CoffeeCycleTracker:
             pump_i_max=float(opt.get(CONF_PUMP_I_MAX, DEFAULT_PUMP_I_MAX)),
             pump_pf_min=float(opt.get(CONF_PUMP_PF_MIN, DEFAULT_PUMP_PF_MIN)),
             pump_pf_max=float(opt.get(CONF_PUMP_PF_MAX, DEFAULT_PUMP_PF_MAX)),
+            flush_start_strokes=int(opt.get(CONF_FLUSH_START_STROKES, DEFAULT_FLUSH_START_STROKES)),
+            pump_window_seconds=float(opt.get(CONF_PUMP_WINDOW_SECONDS, DEFAULT_PUMP_WINDOW_SECONDS)),
         )
 
     @property
@@ -391,19 +401,43 @@ class CoffeeCycleTracker:
                 self._cancel_idle_timer()
             return
 
+        # --- not active: decide whether to start a candidate cycle ---
+        now = self._last_power_changed_at
+        # Count pump strokes within a rolling window. A flush is pump-only and its
+        # vibratory pump pulses to ~0 W between strokes, so it is "several gated
+        # pump-band samples within a few seconds", not continuous power. (Heater
+        # ramp transients are rejected by the pump gate, so they don't count.)
+        if (
+            now is not None
+            and self._last_pump_at is not None
+            and (now - self._last_pump_at).total_seconds() > th.pump_window_seconds
+        ):
+            self._pump_strokes = 0
+        if self._in_pump_band(power, self.current_i, self.current_pf):
+            self._pump_strokes += 1
+            self._last_pump_at = now
+
+        flush_candidate = self._pump_strokes >= th.flush_start_strokes
+        heater_candidate = power >= th.start_threshold_w
+
         if self.in_cooldown:
-            # A pump-only flush during cooldown is genuine new activity (its pump
-            # signature is distinct from the heater cycle that just ended), so let
-            # it start — flushes often follow a steam/brew inside the cooldown. Keep
-            # suppressing heater re-triggers (the cycle tail / back-to-back merge).
-            if self._in_pump_band(power, self.current_i, self.current_pf):
-                self._schedule_start()
+            # Heater re-triggers stay suppressed during cooldown (cycle tail /
+            # back-to-back merge); a pump-only flush is genuine new activity, so it
+            # may start — flushes often follow a steam/brew inside the cooldown.
+            if flush_candidate:
+                self._start_cycle()
             else:
                 self._cancel_start_timer()
             return
 
-        if self._is_candidate_power():
+        # A heater cycle (brew/steam/heat-up) is continuous high power -> confirm it
+        # held for start_confirm_seconds. A flush can't be confirmed that way (it
+        # pulses), so start it as soon as enough pump strokes have accumulated.
+        if heater_candidate:
             self._schedule_start()
+        elif flush_candidate:
+            self._cancel_start_timer()
+            self._start_cycle()
         else:
             self._cancel_start_timer()
 
@@ -416,26 +450,15 @@ class CoffeeCycleTracker:
 
     @callback
     def _async_confirm_start(self, _now) -> None:
+        # Heater-cycle confirm: power must still be above the start threshold after
+        # start_confirm_seconds. (Flushes don't use this path — they start directly
+        # from the pump-stroke count, since their pulsing power can't be confirmed
+        # by a sustained-power check.)
         self._start_cancel = None
-        if self.active or not self._is_candidate_power():
+        power = self.current_power_w
+        if self.active or power is None or power < self.thresholds.start_threshold_w:
             return
         self._start_cycle()
-
-    def _is_candidate_power(self) -> bool:
-        """Should the current sample start (or sustain) a candidate cycle?
-
-        A heater-driven cycle crosses the high start threshold (brew / steam /
-        heat-up). A flush never does — it's pump-only at ~40 W — so also start on
-        the pump signature. The keep-warm maintenance pulse (~280 W heater, below
-        the start threshold and not a pump signature) matches neither, so it still
-        doesn't create a phantom cycle.
-        """
-        power = self.current_power_w
-        if power is None:
-            return False
-        if power >= self.thresholds.start_threshold_w:
-            return True
-        return self._in_pump_band(power, self.current_i, self.current_pf)
 
     @callback
     def _start_cycle(self) -> None:
@@ -462,6 +485,7 @@ class CoffeeCycleTracker:
         self._gap_after_high = False
         self._gap_had_pump = False
         self.brew_confirmed = False
+        self._pump_strokes = 0
         self._cur_high_run_s = 0.0
         self._was_high = float(self.current_power_w or 0.0) > self.thresholds.transition_high_w
         self.start_energy_kwh = self._energy_kwh()

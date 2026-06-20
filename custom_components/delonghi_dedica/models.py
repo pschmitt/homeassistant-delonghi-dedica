@@ -75,3 +75,9 @@ class Thresholds:
     pump_i_max: float = 0.45
     pump_pf_min: float = 0.50
     pump_pf_max: float = 0.72
+    # Flush start: a pump-only flush never crosses the heater start threshold, and
+    # its vibratory pump pulses to ~0 W between strokes, so it can't be confirmed by
+    # continuous power. Start a (flush) cycle once this many gated pump-band strokes
+    # are seen, each within pump_window_seconds of the last.
+    flush_start_strokes: int = 3
+    pump_window_seconds: float = 4.0

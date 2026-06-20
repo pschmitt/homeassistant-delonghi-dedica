@@ -49,6 +49,8 @@ _FALLBACK: dict[str, float | int] = {
     "pump_i_max": 0.45,
     "pump_pf_min": 0.50,
     "pump_pf_max": 0.72,
+    "flush_start_strokes": 3,
+    "pump_window_seconds": 4.0,
     # legacy signature band
     "signature_min_w": 30.0,
     "signature_max_w": 300.0,
