@@ -27,7 +27,7 @@ _FALLBACK: dict[str, float | int] = {
     "start_confirm_seconds": 3.0,
     "idle_confirm_seconds": 6.0,
     "cooldown_seconds": 20.0,
-    "min_duration_seconds": 15.0,
+    "min_duration_seconds": 10.0,
     "max_duration_seconds": 180.0,
     "min_energy_wh": 0.8,
     "max_energy_wh": 30.0,

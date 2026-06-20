@@ -1,21 +1,21 @@
 """Pure De'Longhi Dedica profile classification.
 
-Power-shape model (2026-06, see docs/power-traces/). The old 30-300 W "extraction
-signature band" was unreliable: pump and heater run together so brew power lands
-389-1410 W (never in-band), while a heat-up's transients alias into the band.
+Power-shape + warm/cold context (2026-06, see docs/power-traces/).
 
-What separates the cycles (1 Hz power):
+Key insight: once the machine is WARM (recently used), a candidate that engages
+the heater can't be a warm-up — so any heater-engaged cycle within shot-duration
+bounds is a brew (single or double, told apart by energy in the tracker). Trying
+to prove "brew" from power *shape* (plateau vs choppy) fails because a single is
+just a shorter/weaker brew. Shape is only needed on a COLD machine, to tell a
+warm-up plateau from a brew.
 
-- flush / hot water: the heating element never fires -> low peak power (~35 W flat).
-- brew, short/warm: the pump chops the heater -> many high<->low transitions.
-- sustained >1 kW plateau: AMBIGUOUS by shape. A De'Longhi Dedica double runs the
-  thermoblock flat-out (~22 s solid), which is identical to a heat-up plateau.
-  Resolved with CONTEXT: a plateau on a warm machine (recently used) is a brew;
-  on a cold machine (long idle before it) it's the warm-up.
+- flush / hot water: the heating element never fires -> low peak power (~35 W).
+- COLD machine: a sustained >1 kW plateau is the warm-up; a choppy heater-engaged
+  cycle is a brew.
+- WARM machine: heater engaged + bounded duration -> brew; too long -> steam.
 
-Caveat: warm STEAM is also a plateau and is power-indistinguishable from a warm
-brew, so it can be counted as a brew. Long plateaus (> max brew duration) are
-treated as steam/hot-water; otherwise tune via docs/power-traces recordings.
+Caveat: warm STEAM is power-indistinguishable from a warm brew and may be counted
+as a brew. Long plateaus (> max brew duration) are treated as steam.
 """
 
 from __future__ import annotations
@@ -38,37 +38,35 @@ def classify_cycle(
     if max_power_w < thresholds.flush_max_power_w:
         return "steam_or_hot_water", "no_heater"
 
+    over_energy = energy_wh is not None and energy_wh > thresholds.max_energy_wh
+
     # Warm = the machine was used recently (short idle before this cycle). Unknown
     # idle (first cycle) is treated as cold, the safe default for a warm-up.
     warm = idle_before_s is not None and idle_before_s < thresholds.warm_window_seconds
 
-    # Sustained >1 kW plateau: heat-up vs brew can only be told apart by context.
-    if max_high_run_s >= thresholds.sustained_heat_run_seconds:
-        if not warm:
-            # Cold machine -> this plateau is the warm-up.
-            return "steam_or_hot_water", "sustained_heating"
-        # Warm machine -> the thermoblock saturating during an extraction (a Dedica
-        # double runs the element flat-out). Treat as a brew within plausible bounds.
+    if warm:
+        # Not a warm-up. A heater-engaged cycle in shot-duration bounds is a brew;
+        # a very long one is steam / hot water.
+        if duration_s > thresholds.max_duration_seconds:
+            return "steam_or_hot_water", "plateau_too_long"
         if duration_s < thresholds.min_duration_seconds:
             return "ignored", "too_short"
-        if duration_s > thresholds.max_duration_seconds:
-            # Too long for a shot -> steam / hot water.
-            return "steam_or_hot_water", "plateau_too_long"
-        if energy_wh is not None and energy_wh > thresholds.max_energy_wh:
+        if max_power_w < thresholds.brew_min_peak_w:
+            return "steam_or_hot_water", "no_brew_signature"
+        if over_energy:
             return "steam_or_hot_water", "energy_too_high"
-        return "brew", "warm_plateau"
+        return "brew", "warm_brew"
 
-    # Choppy candidate: the pump repeatedly chops the heater (short / warm shot).
+    # Cold machine: a sustained >1 kW plateau is the warm-up.
+    if max_high_run_s >= thresholds.sustained_heat_run_seconds:
+        return "steam_or_hot_water", "sustained_heating"
+    # Cold but choppy: a brew before the machine is fully warm.
     if duration_s < thresholds.min_duration_seconds:
         return "ignored", "too_short"
     if duration_s > thresholds.max_duration_seconds:
         return "ignored", "too_long"
-    if (
-        transitions >= thresholds.brew_min_transitions
-        and max_power_w >= thresholds.brew_min_peak_w
-    ):
-        if energy_wh is not None and energy_wh > thresholds.max_energy_wh:
+    if transitions >= thresholds.brew_min_transitions and max_power_w >= thresholds.brew_min_peak_w:
+        if over_energy:
             return "steam_or_hot_water", "energy_too_high"
         return "brew", "matched_profile"
-
     return "steam_or_hot_water", "no_brew_signature"

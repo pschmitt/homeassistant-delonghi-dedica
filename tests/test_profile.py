@@ -36,12 +36,12 @@ classify_cycle = _load_module("profile").classify_cycle
 
 
 THRESHOLDS = Thresholds(
-    start_threshold_w=150.0,
+    start_threshold_w=300.0,
     idle_threshold_w=25.0,
     start_confirm_seconds=3.0,
     idle_confirm_seconds=6.0,
     cooldown_seconds=20.0,
-    min_duration_seconds=15.0,
+    min_duration_seconds=10.0,
     max_duration_seconds=180.0,
     min_energy_wh=0.8,
     max_energy_wh=30.0,
@@ -68,36 +68,68 @@ COLD = 7200.0   # long idle: machine cold
 class TestProfileClassification(unittest.TestCase):
     """Classifier behavior, with feature values drawn from real labeled traces."""
 
-    def test_brew_choppy_high_peak_matches(self) -> None:
-        # Real single shot: peaks ~1410 W, many transitions, never sustains >1 kW.
+    # --- warm machine: any heater-engaged, bounded cycle is a brew ---
+
+    def test_warm_double_plateau_is_brew(self) -> None:
+        # Dedica double: ~22 s solid plateau, few transitions.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=24.0, energy_wh=3.4, max_power_w=1411.0,
-                transitions=9, max_high_run_s=2.0, idle_before_s=WARM,
+                THRESHOLDS, duration_s=28.0, energy_wh=8.5, max_power_w=1389.0,
+                transitions=2, max_high_run_s=22.0, idle_before_s=WARM,
             ),
-            ("brew", "matched_profile"),
+            ("brew", "warm_brew"),
         )
 
-    def test_low_energy_brew_still_counts(self) -> None:
+    def test_warm_single_short_run_is_brew(self) -> None:
+        # Real single that used to fall through: 4 s plateau, only 3 transitions.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=36.0, energy_wh=1.9, max_power_w=1407.0,
-                transitions=8, max_high_run_s=2.0, idle_before_s=WARM,
+                THRESHOLDS, duration_s=17.0, energy_wh=2.9, max_power_w=1366.0,
+                transitions=3, max_high_run_s=4.0, idle_before_s=WARM,
             ),
-            ("brew", "matched_profile"),
+            ("brew", "warm_brew"),
         )
 
-    def test_flush_has_no_heater(self) -> None:
+    def test_warm_short_single_is_brew(self) -> None:
+        # Real short single (13.7 s) that used to be ignored as too_short.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
-                transitions=0, max_high_run_s=0.0, idle_before_s=WARM,
+                THRESHOLDS, duration_s=13.7, energy_wh=0.95, max_power_w=1369.0,
+                transitions=3, max_high_run_s=2.0, idle_before_s=WARM,
             ),
-            ("steam_or_hot_water", "no_heater"),
+            ("brew", "warm_brew"),
         )
+
+    def test_warm_long_plateau_is_steam(self) -> None:
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=200.0, energy_wh=20.0, max_power_w=1380.0,
+                transitions=1, max_high_run_s=40.0, idle_before_s=WARM,
+            ),
+            ("steam_or_hot_water", "plateau_too_long"),
+        )
+
+    def test_warm_too_short_is_ignored(self) -> None:
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=8.0, energy_wh=1.0, max_power_w=1300.0,
+                transitions=2, max_high_run_s=2.0, idle_before_s=WARM,
+            ),
+            ("ignored", "too_short"),
+        )
+
+    def test_warm_brew_too_much_energy_is_steam(self) -> None:
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=120.0, energy_wh=35.0, max_power_w=1400.0,
+                transitions=10, max_high_run_s=3.0, idle_before_s=WARM,
+            ),
+            ("steam_or_hot_water", "energy_too_high"),
+        )
+
+    # --- cold machine: plateau = warm-up, choppy = brew ---
 
     def test_cold_plateau_is_heatup(self) -> None:
-        # Long >1 kW plateau on a COLD machine -> the warm-up.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS, duration_s=16.0, energy_wh=5.5, max_power_w=1374.0,
@@ -107,7 +139,6 @@ class TestProfileClassification(unittest.TestCase):
         )
 
     def test_cold_heatup_with_maintenance_tail(self) -> None:
-        # Cold start: long plateau + a PID tail (~4 transitions). Cold -> heat-up.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS, duration_s=31.0, energy_wh=7.34, max_power_w=1361.0,
@@ -116,43 +147,24 @@ class TestProfileClassification(unittest.TestCase):
             ("steam_or_hot_water", "sustained_heating"),
         )
 
-    def test_warm_plateau_is_brew(self) -> None:
-        # THE FIX: a Dedica double saturates the thermoblock -> ~22 s solid plateau,
-        # only 2 transitions. On a WARM machine that's a brew, not a heat-up.
+    def test_cold_choppy_brew_matches(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=28.0, energy_wh=8.5, max_power_w=1389.0,
-                transitions=2, max_high_run_s=22.0, idle_before_s=WARM,
+                THRESHOLDS, duration_s=24.0, energy_wh=3.4, max_power_w=1411.0,
+                transitions=9, max_high_run_s=2.0, idle_before_s=COLD,
             ),
-            ("brew", "warm_plateau"),
+            ("brew", "matched_profile"),
         )
 
-    def test_warm_long_plateau_is_steam(self) -> None:
-        # A very long warm plateau is steam/hot water, not a shot.
-        self.assertEqual(
-            classify_cycle(
-                THRESHOLDS, duration_s=200.0, energy_wh=20.0, max_power_w=1380.0,
-                transitions=1, max_high_run_s=40.0, idle_before_s=WARM,
-            ),
-            ("steam_or_hot_water", "plateau_too_long"),
-        )
+    # --- flush / hot water ---
 
-    def test_too_short_is_ignored(self) -> None:
+    def test_flush_has_no_heater(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=8.0, energy_wh=2.0, max_power_w=1300.0,
-                transitions=6, max_high_run_s=2.0, idle_before_s=WARM,
+                THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
+                transitions=0, max_high_run_s=0.0, idle_before_s=WARM,
             ),
-            ("ignored", "too_short"),
-        )
-
-    def test_brew_shaped_but_too_much_energy(self) -> None:
-        self.assertEqual(
-            classify_cycle(
-                THRESHOLDS, duration_s=120.0, energy_wh=35.0, max_power_w=1400.0,
-                transitions=10, max_high_run_s=3.0, idle_before_s=WARM,
-            ),
-            ("steam_or_hot_water", "energy_too_high"),
+            ("steam_or_hot_water", "no_heater"),
         )
 
 
