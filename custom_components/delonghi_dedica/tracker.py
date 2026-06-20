@@ -35,6 +35,10 @@ from .const import (
     CONF_POWER_SENSOR,
     CONF_PUMP_FLOOR_MAX_W,
     CONF_PUMP_FLOOR_MIN_W,
+    CONF_PUMP_I_MAX,
+    CONF_PUMP_I_MIN,
+    CONF_PUMP_PF_MAX,
+    CONF_PUMP_PF_MIN,
     CONF_SIGNATURE_CONFIRM_SECONDS,
     CONF_SIGNATURE_MAX_W,
     CONF_SIGNATURE_MIN_W,
@@ -61,6 +65,10 @@ from .const import (
     DEFAULT_MIN_SIGNATURE_SECONDS,
     DEFAULT_PUMP_FLOOR_MAX_W,
     DEFAULT_PUMP_FLOOR_MIN_W,
+    DEFAULT_PUMP_I_MAX,
+    DEFAULT_PUMP_I_MIN,
+    DEFAULT_PUMP_PF_MAX,
+    DEFAULT_PUMP_PF_MIN,
     DEFAULT_SIGNATURE_CONFIRM_SECONDS,
     DEFAULT_SIGNATURE_MAX_W,
     DEFAULT_SIGNATURE_MIN_W,
@@ -125,6 +133,10 @@ class CoffeeCycleTracker:
         self.signature_seconds = 0.0
         self.signature_started_after_s: float | None = None
         self.current_power_w: float | None = None
+        # Current and (derived) power factor of the latest sample, for the pump
+        # signature gate. Kept in lockstep with current_power_w.
+        self.current_i: float | None = None
+        self.current_pf: float | None = None
 
         # warm/cold context: idle time before the current cycle started
         self.idle_before_s: float | None = None
@@ -175,6 +187,10 @@ class CoffeeCycleTracker:
             pump_floor_max_w=float(opt.get(CONF_PUMP_FLOOR_MAX_W, DEFAULT_PUMP_FLOOR_MAX_W)),
             brew_min_pump_seconds=float(opt.get(CONF_BREW_MIN_PUMP_SECONDS, DEFAULT_BREW_MIN_PUMP_SECONDS)),
             brew_min_pump_chops=int(opt.get(CONF_BREW_MIN_PUMP_CHOPS, DEFAULT_BREW_MIN_PUMP_CHOPS)),
+            pump_i_min=float(opt.get(CONF_PUMP_I_MIN, DEFAULT_PUMP_I_MIN)),
+            pump_i_max=float(opt.get(CONF_PUMP_I_MAX, DEFAULT_PUMP_I_MAX)),
+            pump_pf_min=float(opt.get(CONF_PUMP_PF_MIN, DEFAULT_PUMP_PF_MIN)),
+            pump_pf_max=float(opt.get(CONF_PUMP_PF_MAX, DEFAULT_PUMP_PF_MAX)),
         )
 
     @property
@@ -235,6 +251,12 @@ class CoffeeCycleTracker:
         current = self.hass.states.get(power_sensor)
         if current is not None:
             self.current_power_w = _as_float(current)
+            self.current_i = _as_opt_float(current.attributes.get("current"))
+            self.current_pf = _derive_pf(
+                self.current_power_w,
+                self.current_i,
+                _as_opt_float(current.attributes.get("voltage")),
+            )
             self._last_power_changed_at = _state_time(current)
 
         self._unsubs.append(
@@ -258,11 +280,15 @@ class CoffeeCycleTracker:
         if new_state.entity_id == self.config_entry.data[CONF_POWER_SENSOR]:
             now = _state_time(new_state)
             self._record_power_interval(now)
+            # Accumulate the interval just ended at the PREVIOUS sample's values,
+            # so read/update current_power_w/_i/_pf together, after this call.
             self._accumulate_features(now)
-            self.current_power_w = _as_float(new_state)
-            self._last_power_changed_at = now
             current = _as_opt_float(new_state.attributes.get("current"))
             voltage = _as_opt_float(new_state.attributes.get("voltage"))
+            self.current_power_w = _as_float(new_state)
+            self.current_i = current
+            self.current_pf = _derive_pf(self.current_power_w, current, voltage)
+            self._last_power_changed_at = now
             self._record_sample(now, self.current_power_w, current, voltage)
             self._evaluate_power(self.current_power_w)
             self._maybe_confirm_brew()
@@ -288,6 +314,23 @@ class CoffeeCycleTracker:
                 self.pump_run_s,
                 self.pump_chops,
             )
+
+    def _in_pump_band(self, power: float | None, current: float | None, pf: float | None) -> bool:
+        """Is this sample the inductive pump's heater-off-gap floor?
+
+        Power in the pump band is necessary but not sufficient: a cold heat-up's
+        bang-bang heater switching throws off ramp transients that also land in
+        the band. The pump has a distinct steady signature (low current, moderate
+        pf ~0.6); transients are incoherent at 1 Hz (heater-level current or a pf
+        far from 0.6). Gate on current+pf to keep only the real pump. Falls back
+        to the power band alone when the feed has no current/pf.
+        """
+        th = self.thresholds
+        if power is None or not (th.pump_floor_min_w <= power <= th.pump_floor_max_w):
+            return False
+        if current is None or pf is None:
+            return True
+        return th.pump_i_min <= current <= th.pump_i_max and th.pump_pf_min <= pf <= th.pump_pf_max
 
     @callback
     def _record_sample(
@@ -327,7 +370,7 @@ class CoffeeCycleTracker:
                     self.pump_chops += 1
                 self._gap_after_high = True
                 self._gap_had_pump = False
-            elif self._gap_after_high and th.pump_floor_min_w <= power <= th.pump_floor_max_w:
+            elif self._gap_after_high and self._in_pump_band(power, self.current_i, self.current_pf):
                 self._gap_had_pump = True
 
             if th.signature_min_w <= power <= th.signature_max_w:
@@ -472,9 +515,10 @@ class CoffeeCycleTracker:
         th = self.thresholds
         if power < th.low_power_w:
             self.low_power_seconds += dt
-        # Pump floor: a low non-zero band (heater off, pump pushing water). Present
-        # during a brew/hot-water, absent during steam/heat-up (gaps go to zero).
-        if th.pump_floor_min_w <= power <= th.pump_floor_max_w:
+        # Pump floor: a low non-zero band (heater off, pump pushing water), gated
+        # on the pump's current+pf signature so heater ramp transients don't count.
+        # Present during a brew/hot-water, absent during steam/heat-up.
+        if self._in_pump_band(power, self.current_i, self.current_pf):
             self.pump_run_s += dt
         if power > th.high_power_w:
             self._cur_high_run_s += dt
@@ -603,6 +647,10 @@ class CoffeeCycleTracker:
                 "pump_floor_max_w": th.pump_floor_max_w,
                 "brew_min_pump_seconds": th.brew_min_pump_seconds,
                 "brew_min_pump_chops": th.brew_min_pump_chops,
+                "pump_i_min": th.pump_i_min,
+                "pump_i_max": th.pump_i_max,
+                "pump_pf_min": th.pump_pf_min,
+                "pump_pf_max": th.pump_pf_max,
                 "start_threshold_w": th.start_threshold_w,
                 "idle_confirm_seconds": th.idle_confirm_seconds,
             },
@@ -728,14 +776,21 @@ def _as_opt_float(value) -> float | None:
         return None
 
 
-def _sample_dict(t0: datetime, t: datetime, w: float, i: float | None, v: float | None) -> dict:
-    """One trace sample: time, power, current, and derived power factor.
+def _derive_pf(w: float | None, i: float | None, v: float | None) -> float | None:
+    """Derived power factor = active / apparent = w / (v*i).
 
-    pf = active / apparent = w / (v*i); ~1 for the resistive heater, <1 when the
-    inductive pump draws reactive current (the signal that reveals pump activity).
+    ~1 for the resistive heater, ~0.6 for the inductive pump alone, and incoherent
+    (far from either) for a 1 Hz sample caught mid heater-switch. The signal that
+    tells a real pump-floor sample from a heater ramp transient.
     """
-    pf = round(w / (v * i), 3) if (i and v and i > 0 and v > 0) else None
-    return {"t": round((t - t0).total_seconds(), 1), "w": w, "i": i, "pf": pf}
+    if w is None or not i or not v or i <= 0 or v <= 0:
+        return None
+    return round(w / (v * i), 3)
+
+
+def _sample_dict(t0: datetime, t: datetime, w: float, i: float | None, v: float | None) -> dict:
+    """One trace sample: time, power, current, and derived power factor."""
+    return {"t": round((t - t0).total_seconds(), 1), "w": w, "i": i, "pf": _derive_pf(w, i, v)}
 
 
 def _write_json(path: Path, data: dict) -> None:

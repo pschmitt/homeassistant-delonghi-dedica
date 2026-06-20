@@ -67,3 +67,11 @@ class Thresholds:
     pump_floor_max_w: float
     brew_min_pump_seconds: float
     brew_min_pump_chops: int = 1
+    # Inductive-pump signature gate: a pump-band sample only counts as real pump
+    # floor if its current and power-factor match the vibratory pump (low current,
+    # moderate pf ~0.6). Rejects heater on/off ramp transients that also land in
+    # the power band but are incoherent (high current or pf far from ~0.6).
+    pump_i_min: float = 0.20
+    pump_i_max: float = 0.45
+    pump_pf_min: float = 0.50
+    pump_pf_max: float = 0.72

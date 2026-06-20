@@ -81,6 +81,19 @@ brew_min_pump_seconds: 2.0
 # transient CAN score 1 chop on a heat-up. Observed 2026-06-20 (2PM-coherent):
 # doubles 2/2/7 chops, heat-up 1, steam 0, flush 0. Margin: brews >=2, others <=1.
 brew_min_pump_chops: 2
+# Inductive-pump signature gate. A sample in the pump power band only counts as
+# real pump floor if its current AND power factor also match the vibratory pump.
+# Heater on/off ramp transients (a cold heat-up's bang-bang thermostat is full of
+# them) land in the power band too, but at 1 Hz they are incoherent: either high
+# current (heater-level, ~0.5-5 A) or a pf far from the pump's ~0.6. Without this
+# gate a turn-on heat-up was miscounted as a brew (2026-06-20). Measured real pump
+# floor is a tight cluster: i 0.30-0.32 A, pf 0.59-0.64; transients sit well
+# outside. Only applied when the feed reports current+pf (the 2PM does); a feed
+# without them falls back to the power band alone.
+pump_i_min: 0.20
+pump_i_max: 0.45
+pump_pf_min: 0.50
+pump_pf_max: 0.72
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0

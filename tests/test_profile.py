@@ -230,15 +230,16 @@ class TestProfileClassification(unittest.TestCase):
             ("heating_up", "sustained_heating"),
         )
 
-    def test_cold_no_pump_not_sustained_is_steam(self) -> None:
-        # Cold but NOT a sustained plateau (no warm-up shape) and no pump -> the
-        # conservative fallback is steam/hot water, not heating_up.
+    def test_cold_choppy_no_pump_is_heating_up(self) -> None:
+        # Real turn-on heat-up (2026-06-20): a cold thermoblock's bang-bang heater
+        # is choppy (short max_high_run), not a smooth plateau, and runs no pump.
+        # Still a warm-up, not steam — cold + no pump => heating_up.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS, duration_s=16.0, energy_wh=2.0, max_power_w=1300.0,
-                transitions=2, max_high_run_s=3.0, idle_before_s=COLD, pump_run_s=0.0,
+                transitions=9, max_high_run_s=4.0, idle_before_s=COLD, pump_run_s=0.0,
             ),
-            ("steam_or_hot_water", "no_pump"),
+            ("heating_up", "cold_no_pump"),
         )
 
     def test_pump_but_too_long_is_hot_water(self) -> None:

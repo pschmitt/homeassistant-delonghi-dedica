@@ -66,14 +66,22 @@ def classify_cycle(
         pumped = pump_run_s >= thresholds.brew_min_pump_seconds
         chopped = pump_chops is not None and pump_chops >= thresholds.brew_min_pump_chops
         if not (pumped or chopped):
-            # Heater engaged but no pump ran: a cold machine holding a sustained
-            # >1 kW plateau is warming up; anything else (warm) is steam/hot water.
+            # Heater engaged but no pump ran. On a COLD machine that's a warm-up:
+            # you can't brew without the pump and you can't steam before heating, so
+            # a cold heater-only cycle is always heating up — whether it's a smooth
+            # plateau or the choppy bang-bang of a cold thermoblock. WARM + no pump
+            # is steam / hot water.
             cold = (
                 idle_before_s is None
                 or idle_before_s >= thresholds.warm_window_seconds
             )
-            if cold and max_high_run_s >= thresholds.sustained_heat_run_seconds:
-                return "heating_up", "sustained_heating"
+            if cold:
+                reason = (
+                    "sustained_heating"
+                    if max_high_run_s >= thresholds.sustained_heat_run_seconds
+                    else "cold_no_pump"
+                )
+                return "heating_up", reason
             return "steam_or_hot_water", "no_pump"
         # The pump ran: water was dispensed.
         if duration_s > thresholds.max_duration_seconds:
