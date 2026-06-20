@@ -55,7 +55,8 @@ class StateSensor(_CoffeeSensor):
     @property
     def native_value(self) -> str:
         if self.tracker.active:
-            return "active"
+            # Once the pump rule is met mid-cycle we already know it's a brew.
+            return "brewing" if self.tracker.brew_confirmed else "active"
         if self.tracker.in_cooldown:
             return "cooldown"
         return "idle"

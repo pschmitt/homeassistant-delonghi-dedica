@@ -1,10 +1,11 @@
 """Event entity for De'Longhi Dedica.
 
-Fires ``started`` immediately when a candidate cycle begins (early signal), and
-the classification (``brew`` / ``steam_or_hot_water`` / ``heating_up`` /
-``ignored``) when it ends
-— a cycle can only be typed once complete. The clean trigger for automations
-without polling the last-classification sensor.
+Fires ``started`` immediately when a candidate cycle begins, then ``brewing`` the
+moment a brew is confirmed mid-cycle (the pump only runs to dispense, so this is
+an early positive verdict), and finally the classification (``brew`` /
+``steam_or_hot_water`` / ``heating_up`` / ``ignored``) when it ends. Steam and
+heat-ups have no early signal — they are decided by the absence of pump, i.e. at
+the end. The clean trigger for automations without polling the sensors.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from .const import DOMAIN
 from .entity import CoffeeCycleEntity
 from .tracker import CoffeeCycleTracker
 
-EVENT_TYPES = ["started", "brew", "steam_or_hot_water", "heating_up", "ignored"]
+EVENT_TYPES = ["started", "brewing", "brew", "steam_or_hot_water", "heating_up", "ignored"]
 
 
 async def async_setup_entry(
@@ -45,6 +46,7 @@ class CycleEvent(CoffeeCycleEntity, EventEntity):
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_cycle"
         self._last_started_at: datetime | None = None
         self._last_ended_at: datetime | None = None
+        self._last_brewing_at: datetime | None = None
 
     async def async_added_to_hass(self) -> None:
         # Restore the last fired event, and baseline so we don't re-fire for a
@@ -66,6 +68,24 @@ class CycleEvent(CoffeeCycleEntity, EventEntity):
                 {
                     "started_at": started_at.isoformat(),
                     "power_w": self.tracker.current_power_w,
+                },
+            )
+
+        # Early verdict: a brew is confirmed mid-cycle the moment the pump rule is
+        # met (fires once per cycle, before the final classification). Only brews
+        # can be confirmed early — steam/heat-up are decided by absence of pump.
+        if (
+            self.tracker.active
+            and self.tracker.brew_confirmed
+            and started_at is not None
+            and started_at != self._last_brewing_at
+        ):
+            self._last_brewing_at = started_at
+            self._trigger_event(
+                "brewing",
+                {
+                    "pump_run_s": round(self.tracker.pump_run_s, 1),
+                    "pump_chops": self.tracker.pump_chops,
                 },
             )
 

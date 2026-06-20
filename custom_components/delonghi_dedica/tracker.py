@@ -114,6 +114,11 @@ class CoffeeCycleTracker:
         self.pump_chops = 0
         self._gap_after_high = False  # we've dropped below heater-high since a high
         self._gap_had_pump = False  # the current sub-high gap held a pump-band sample
+        # Early verdict: the pump only runs to dispense, so the instant the pump
+        # rule is met mid-cycle we already know it's a brew — no need to wait for
+        # the cycle to end. (Steam/heat-up can only be decided by absence of pump,
+        # i.e. at the end, so there is no symmetric early signal for them.)
+        self.brew_confirmed = False
         self._cur_high_run_s = 0.0
         self._was_high = False
         self.signature_seen = False
@@ -260,7 +265,29 @@ class CoffeeCycleTracker:
             voltage = _as_opt_float(new_state.attributes.get("voltage"))
             self._record_sample(now, self.current_power_w, current, voltage)
             self._evaluate_power(self.current_power_w)
+            self._maybe_confirm_brew()
         self._async_notify()
+
+    @callback
+    def _maybe_confirm_brew(self) -> None:
+        """Flag a brew as soon as the pump rule is met, mid-cycle.
+
+        The vibratory pump only runs to dispense water, so meeting the pump
+        threshold (seconds or chops) is sufficient on its own — we don't need to
+        wait for the cycle to end. Fires once per cycle; the final classification
+        at the end stays authoritative (and may still down-rate an over-long /
+        over-energy dispense to hot water).
+        """
+        if not self.active or self.brew_confirmed:
+            return
+        th = self.thresholds
+        if self.pump_run_s >= th.brew_min_pump_seconds or self.pump_chops >= th.brew_min_pump_chops:
+            self.brew_confirmed = True
+            _LOGGER.info(
+                "Coffee brew confirmed early (pump_run=%.1fs, chops=%d)",
+                self.pump_run_s,
+                self.pump_chops,
+            )
 
     @callback
     def _record_sample(
@@ -364,6 +391,7 @@ class CoffeeCycleTracker:
         self.pump_chops = 0
         self._gap_after_high = False
         self._gap_had_pump = False
+        self.brew_confirmed = False
         self._cur_high_run_s = 0.0
         self._was_high = float(self.current_power_w or 0.0) > self.thresholds.transition_high_w
         self.start_energy_kwh = self._energy_kwh()
