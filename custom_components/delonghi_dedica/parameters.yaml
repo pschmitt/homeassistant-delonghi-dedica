@@ -64,14 +64,23 @@ warm_window_seconds: 900.0
 # /config/coffee_cycle_traces/README.md (2PM Gen4 traces, 2026-06-20).
 pump_floor_min_w: 10.0
 pump_floor_max_w: 150.0
-# A brew shows *some* pump floor even when the thermoblock saturates and runs the
-# heater nearly flat-out (a double): at 1 Hz only the brief heater-off gaps catch
-# the ~40 W floor, so as little as ~1 s is seen. Steam/heat-ups show TRUE ZERO in
-# their gaps (no pump), so ~1 s of floor is already a reliable brew tell. Set just
-# at one 1 Hz sample; raise only if heater on/off ramp transients (a sample landing
-# mid-band on the edge) start causing false brews. Observed 2026-06-20: a double
-# saturated to pump_run_s=1.0 and was wrongly called steam at the old 2.0.
-brew_min_pump_seconds: 1.0
+# Seconds of pump floor that, alone, prove a dispense. Set ABOVE a single 1 Hz
+# sample (~1 s): a heater on/off ramp transient can park one sample in the band
+# during a heat-up/steam (observed: a 2PM heat-up showed 1 in-band sample ~= 1 s),
+# which at 1.0 would false-count as a brew. Saturated doubles, whose floor also
+# rounds to ~1 s, are caught instead by brew_min_pump_chops below — so this can
+# stay strict. History: was 2.0, briefly 1.0 (2026-06-20) before chops existed.
+brew_min_pump_seconds: 2.0
+# Pump "chops" rescue — the real brew-vs-{steam,heat-up} separator at 1 Hz. A chop
+# is a heater-off gap that held pump floor AND was flanked by heater on BOTH sides
+# (high -> ~40 W -> high): a genuine mid-cycle pump stroke. A brew chops repeatedly
+# (extraction keeps interrupting the heater); steam/heat-ups never do — their gaps
+# fall to TRUE ZERO, and the lone in-band sample they can show is either a heat-up
+# ramp transient or a steam's closing ramp to zero (high -> pump -> zero, never
+# back to high), neither of which counts. Threshold 2 (not 1) because a single
+# transient CAN score 1 chop on a heat-up. Observed 2026-06-20 (2PM-coherent):
+# doubles 2/2/7 chops, heat-up 1, steam 0, flush 0. Margin: brews >=2, others <=1.
+brew_min_pump_chops: 2
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0

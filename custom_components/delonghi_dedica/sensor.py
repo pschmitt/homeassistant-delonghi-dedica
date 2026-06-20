@@ -32,6 +32,7 @@ async def async_setup_entry(
             LastTransitionsSensor(tracker),
             LastHighRunSensor(tracker),
             LastPumpRunSensor(tracker),
+            LastPumpChopsSensor(tracker),
             LastReasonSensor(tracker),
         ]
     )
@@ -83,6 +84,7 @@ class LastClassificationSensor(_CoffeeSensor):
             "max_high_run_s": result.max_high_run_s,
             "low_power_seconds": result.low_power_seconds,
             "pump_run_s": result.pump_run_s,
+            "pump_chops": result.pump_chops,
         }
 
 
@@ -204,6 +206,22 @@ class LastPumpRunSensor(_CoffeeSensor):
     def native_value(self) -> float | None:
         result = self.tracker.last_result
         return round(result.pump_run_s, 1) if result else None
+
+
+class LastPumpChopsSensor(_CoffeeSensor):
+    """Mid-cycle pump strokes (high -> pump floor -> high) — rescues saturated doubles."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:water-pump-off"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker, "last_pump_chops", "Last pump chops")
+
+    @property
+    def native_value(self) -> int | None:
+        result = self.tracker.last_result
+        return result.pump_chops if result else None
 
 
 class LastReasonSensor(_CoffeeSensor):

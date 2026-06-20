@@ -60,7 +60,8 @@ THRESHOLDS = Thresholds(
     warm_window_seconds=900.0,
     pump_floor_min_w=10.0,
     pump_floor_max_w=150.0,
-    brew_min_pump_seconds=1.0,
+    brew_min_pump_seconds=2.0,
+    brew_min_pump_chops=2,
 )
 
 WARM = 60.0     # idle seconds before the cycle: machine recently used
@@ -129,15 +130,15 @@ class TestProfileClassification(unittest.TestCase):
             ("steam_or_hot_water", "energy_too_high"),
         )
 
-    # --- cold machine: plateau = warm-up, choppy = brew ---
+    # --- cold machine: sustained plateau = heating up, choppy = brew ---
 
-    def test_cold_plateau_is_heatup(self) -> None:
+    def test_cold_plateau_is_heating_up(self) -> None:
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS, duration_s=16.0, energy_wh=5.5, max_power_w=1374.0,
                 transitions=1, max_high_run_s=12.0, idle_before_s=COLD,
             ),
-            ("steam_or_hot_water", "sustained_heating"),
+            ("heating_up", "sustained_heating"),
         )
 
     def test_cold_heatup_with_maintenance_tail(self) -> None:
@@ -146,7 +147,7 @@ class TestProfileClassification(unittest.TestCase):
                 THRESHOLDS, duration_s=31.0, energy_wh=7.34, max_power_w=1361.0,
                 transitions=4, max_high_run_s=15.0, idle_before_s=COLD,
             ),
-            ("steam_or_hot_water", "sustained_heating"),
+            ("heating_up", "sustained_heating"),
         )
 
     def test_cold_choppy_brew_matches(self) -> None:
@@ -182,15 +183,30 @@ class TestProfileClassification(unittest.TestCase):
         )
 
     def test_saturated_double_with_minimal_pump_is_brew(self) -> None:
-        # Real case 2026-06-20: a double saturated the thermoblock (heater nearly
-        # continuous), so at 1 Hz only ~1 s of pump floor was caught. Must still
-        # be a brew — steam/heat-ups show true zero. Regression for the old 2.0 s.
+        # Real case 2026-06-20 16:14: a double saturated the thermoblock (heater
+        # nearly continuous), so at 1 Hz only ~1 s of pump floor was caught — below
+        # brew_min_pump_seconds. But it showed 2 mid-cycle chops -> rescued to brew.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS, duration_s=19.0, energy_wh=3.17, max_power_w=1249.0,
-                transitions=3, max_high_run_s=8.0, idle_before_s=WARM, pump_run_s=1.0,
+                transitions=3, max_high_run_s=8.0, idle_before_s=WARM,
+                pump_run_s=1.0, pump_chops=2,
             ),
-            ("brew", "pump_detected"),
+            ("brew", "pump_chopped"),
+        )
+
+    def test_cold_heatup_ramp_transient_is_not_a_brew(self) -> None:
+        # Real risk (2PM-coherent heat-up, 2026-06-20): a heater on/off ramp parked
+        # ONE sample in the pump band -> pump_run_s ~1 s AND 1 chop. With the strict
+        # 2 s / 2 chop thresholds this is not a brew; being cold + a sustained
+        # plateau, it is classified heating_up (not false-counted as coffee).
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=26.0, energy_wh=6.0, max_power_w=1231.0,
+                transitions=4, max_high_run_s=12.0, idle_before_s=COLD,
+                pump_run_s=1.0, pump_chops=1,
+            ),
+            ("heating_up", "sustained_heating"),
         )
 
     def test_warm_steam_without_pump_is_steam(self) -> None:
@@ -204,12 +220,23 @@ class TestProfileClassification(unittest.TestCase):
             ("steam_or_hot_water", "no_pump"),
         )
 
-    def test_cold_heatup_without_pump_is_steam(self) -> None:
-        # Cold warm-up: heater plateau, no pump.
+    def test_cold_heatup_without_pump_is_heating_up(self) -> None:
+        # Cold warm-up: heater plateau, no pump -> its own heating_up state.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS, duration_s=16.0, energy_wh=5.5, max_power_w=1374.0,
                 transitions=1, max_high_run_s=12.0, idle_before_s=COLD, pump_run_s=0.0,
+            ),
+            ("heating_up", "sustained_heating"),
+        )
+
+    def test_cold_no_pump_not_sustained_is_steam(self) -> None:
+        # Cold but NOT a sustained plateau (no warm-up shape) and no pump -> the
+        # conservative fallback is steam/hot water, not heating_up.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=16.0, energy_wh=2.0, max_power_w=1300.0,
+                transitions=2, max_high_run_s=3.0, idle_before_s=COLD, pump_run_s=0.0,
             ),
             ("steam_or_hot_water", "no_pump"),
         )
@@ -231,6 +258,44 @@ class TestProfileClassification(unittest.TestCase):
                 transitions=2, max_high_run_s=1.0, idle_before_s=WARM, pump_run_s=3.0,
             ),
             ("ignored", "too_short"),
+        )
+
+    def test_saturated_double_rescued_by_pump_chops(self) -> None:
+        # Real case 2026-06-20 16:23: a double saturated the thermoblock so hard
+        # (already hot from the prior double ~50 s earlier) that at 1 Hz the pump
+        # floor rounded *below* brew_min_pump_seconds (~0.9 s). But it showed 2
+        # genuine pump chops (high -> ~42 W -> high) mid-cycle -> still a brew.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=22.0, energy_wh=5.0, max_power_w=1280.0,
+                transitions=3, max_high_run_s=13.0, idle_before_s=WARM,
+                pump_run_s=0.9, pump_chops=2,
+            ),
+            ("brew", "pump_chopped"),
+        )
+
+    def test_steam_end_ramp_blip_is_not_a_chop(self) -> None:
+        # Steam: heater-only plateau whose only in-band sample is the closing ramp
+        # to zero (high -> ~40 W -> zero, never back to high). That is NOT a chop,
+        # so even a sub-threshold pump_run_s must stay steam, not flip to brew.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=60.0, energy_wh=20.0, max_power_w=1389.0,
+                transitions=2, max_high_run_s=16.0, idle_before_s=WARM,
+                pump_run_s=0.8, pump_chops=0,
+            ),
+            ("steam_or_hot_water", "no_pump"),
+        )
+
+    def test_pump_seconds_still_win_without_chops(self) -> None:
+        # Clear brew: plenty of pump seconds, chops not needed -> pump_detected.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=28.0, energy_wh=8.5, max_power_w=1389.0,
+                transitions=2, max_high_run_s=22.0, idle_before_s=WARM,
+                pump_run_s=8.0, pump_chops=0,
+            ),
+            ("brew", "pump_detected"),
         )
 
     def test_flush_still_no_heater_even_with_pump(self) -> None:

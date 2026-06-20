@@ -107,6 +107,7 @@ def _result_attrs(result: CycleResult) -> dict:
         "last_max_high_run_s": result.max_high_run_s,
         "last_low_power_seconds": result.low_power_seconds,
         "last_pump_run_s": result.pump_run_s,
+        "last_pump_chops": result.pump_chops,
         "last_signature_seen": result.signature_seen,
         "last_signature_seconds": result.signature_seconds,
         "last_signature_started_after_s": result.signature_started_after_s,
@@ -131,6 +132,7 @@ def _restore_result(attrs: dict) -> CycleResult | None:
         max_high_run_s=float(attrs.get("last_max_high_run_s", 0.0)),
         low_power_seconds=float(attrs.get("last_low_power_seconds", 0.0)),
         pump_run_s=float(attrs.get("last_pump_run_s", 0.0)),
+        pump_chops=int(attrs.get("last_pump_chops", 0)),
         signature_seen=bool(attrs.get("last_signature_seen", False)),
         signature_seconds=float(attrs.get("last_signature_seconds", 0.0)),
         signature_started_after_s=float(attrs["last_signature_started_after_s"])

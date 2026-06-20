@@ -23,6 +23,11 @@ class CycleResult:
     # pump-floor feature: seconds the (inductive) pump ran in heater-off gaps
     # (2026-06 — the signal that separates a brew from steam/heat-up)
     pump_run_s: float
+    # pump "chops": heater-off gaps that contained pump floor AND were flanked by
+    # heater on both sides (high -> pump-band -> high). A genuine mid-cycle pump
+    # stroke, as opposed to an end-of-cycle ramp transient (high -> pump -> zero).
+    # Catches a saturated double whose pump_run_s rounds below brew_min_pump_seconds.
+    pump_chops: int
     # legacy signature-band features (kept for diagnostics; no longer drive verdict)
     signature_seen: bool
     signature_seconds: float
@@ -61,3 +66,4 @@ class Thresholds:
     pump_floor_min_w: float
     pump_floor_max_w: float
     brew_min_pump_seconds: float
+    brew_min_pump_chops: int = 1

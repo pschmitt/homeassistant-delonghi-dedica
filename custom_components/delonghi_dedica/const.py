@@ -44,6 +44,7 @@ CONF_WARM_WINDOW_SECONDS = "warm_window_seconds"
 CONF_PUMP_FLOOR_MIN_W = "pump_floor_min_w"
 CONF_PUMP_FLOOR_MAX_W = "pump_floor_max_w"
 CONF_BREW_MIN_PUMP_SECONDS = "brew_min_pump_seconds"
+CONF_BREW_MIN_PUMP_CHOPS = "brew_min_pump_chops"
 CONF_RESET_TODAY = "reset_today"
 CONF_RESET_TOTAL = "reset_total"
 CONF_ENTRY_ID = "entry_id"
@@ -82,6 +83,7 @@ DEFAULT_WARM_WINDOW_SECONDS = PARAMS["warm_window_seconds"]
 DEFAULT_PUMP_FLOOR_MIN_W = PARAMS["pump_floor_min_w"]
 DEFAULT_PUMP_FLOOR_MAX_W = PARAMS["pump_floor_max_w"]
 DEFAULT_BREW_MIN_PUMP_SECONDS = PARAMS["brew_min_pump_seconds"]
+DEFAULT_BREW_MIN_PUMP_CHOPS = PARAMS["brew_min_pump_chops"]
 
 ISSUE_POWER_SENSOR_NOT_FOUND = "power_sensor_not_found"
 ISSUE_ENERGY_SENSOR_NOT_FOUND = "energy_sensor_not_found"

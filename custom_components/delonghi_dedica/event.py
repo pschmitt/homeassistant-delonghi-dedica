@@ -1,7 +1,8 @@
 """Event entity for De'Longhi Dedica.
 
 Fires ``started`` immediately when a candidate cycle begins (early signal), and
-the classification (``brew`` / ``steam_or_hot_water`` / ``ignored``) when it ends
+the classification (``brew`` / ``steam_or_hot_water`` / ``heating_up`` /
+``ignored``) when it ends
 — a cycle can only be typed once complete. The clean trigger for automations
 without polling the last-classification sensor.
 """
@@ -19,7 +20,7 @@ from .const import DOMAIN
 from .entity import CoffeeCycleEntity
 from .tracker import CoffeeCycleTracker
 
-EVENT_TYPES = ["started", "brew", "steam_or_hot_water", "ignored"]
+EVENT_TYPES = ["started", "brew", "steam_or_hot_water", "heating_up", "ignored"]
 
 
 async def async_setup_entry(
@@ -81,6 +82,8 @@ class CycleEvent(CoffeeCycleEntity, EventEntity):
                     "max_power_w": round(result.max_power_w),
                     "transitions": result.transitions,
                     "max_high_run_s": round(result.max_high_run_s, 1),
+                    "pump_run_s": round(result.pump_run_s, 1),
+                    "pump_chops": result.pump_chops,
                 },
             )
         self.async_write_ha_state()

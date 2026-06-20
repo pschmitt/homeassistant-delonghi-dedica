@@ -98,6 +98,9 @@
       "last_pump_run": {
         "name": "Last pump run"
       },
+      "last_pump_chops": {
+        "name": "Last pump chops"
+      },
       "last_reason": {
         "name": "Last reason"
       }
