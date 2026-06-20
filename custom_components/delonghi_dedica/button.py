@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -28,6 +29,7 @@ class ResetTodayButton(CoffeeCycleEntity, ButtonEntity):
     _attr_icon = "mdi:counter"
     _attr_name = "Reset today count"
     _attr_translation_key = "reset_today"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)

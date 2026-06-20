@@ -18,6 +18,7 @@ from .const import (
     CONF_BREW_MIN_PEAK_W,
     CONF_BREW_MIN_TRANSITIONS,
     CONF_COOLDOWN_SECONDS,
+    CONF_DOUBLE_SHOT_MIN_ENERGY_WH,
     CONF_ENERGY_SENSOR,
     CONF_FLUSH_MAX_POWER_W,
     CONF_HIGH_POWER_W,
@@ -42,6 +43,7 @@ from .const import (
     DEFAULT_BREW_MIN_PEAK_W,
     DEFAULT_BREW_MIN_TRANSITIONS,
     DEFAULT_COOLDOWN_SECONDS,
+    DEFAULT_DOUBLE_SHOT_MIN_ENERGY_WH,
     DEFAULT_FLUSH_MAX_POWER_W,
     DEFAULT_HIGH_POWER_W,
     DEFAULT_IDLE_CONFIRM_SECONDS,
@@ -86,6 +88,9 @@ class CoffeeCycleTracker:
         self.last_result: CycleResult | None = None
         self.today_count = 0
         self.total_brews = 0
+        self.singles_today = 0
+        self.doubles_today = 0
+        self.last_shot_size: str | None = None
         self.today = dt_util.now().date()
 
         self.start_energy_kwh: float | None = None
@@ -146,6 +151,9 @@ class CoffeeCycleTracker:
             brew_min_transitions=int(opt.get(CONF_BREW_MIN_TRANSITIONS, DEFAULT_BREW_MIN_TRANSITIONS)),
             brew_min_peak_w=float(opt.get(CONF_BREW_MIN_PEAK_W, DEFAULT_BREW_MIN_PEAK_W)),
             warm_window_seconds=float(opt.get(CONF_WARM_WINDOW_SECONDS, DEFAULT_WARM_WINDOW_SECONDS)),
+            double_shot_min_energy_wh=float(
+                opt.get(CONF_DOUBLE_SHOT_MIN_ENERGY_WH, DEFAULT_DOUBLE_SHOT_MIN_ENERGY_WH)
+            ),
         )
 
     @property
@@ -191,6 +199,8 @@ class CoffeeCycleTracker:
         self._roll_today()
         if reset_today:
             self.today_count = 0
+            self.singles_today = 0
+            self.doubles_today = 0
         if reset_total:
             self.total_brews = 0
         self._async_notify()
@@ -324,10 +334,11 @@ class CoffeeCycleTracker:
         self._last_power_changed_at = dt_util.utcnow()
         self._signature_band_started_at = None
         self._cooldown_until = None
-        # Seed recording from the pre-roll buffer so the low-power onset ramp
-        # (below the start threshold) is captured, not just from start onwards.
+        # Seed recording from the last 60 s of pre-roll so the low-power onset ramp
+        # is captured without dragging in the previous cycle (keeps trace files clean).
         if self.debug_recording:
-            self._samples = [(t, w) for t, w in self._preroll]
+            cutoff = now - timedelta(seconds=60)
+            self._samples = [(t, w) for t, w in self._preroll if t >= cutoff]
         _LOGGER.info("Coffee cycle started at %.1f W", self.max_power_w)
         self._async_notify()
 
@@ -433,6 +444,7 @@ class CoffeeCycleTracker:
         duration_s = (ended_at - self.started_at).total_seconds()
         energy_wh = self._energy_delta_wh()
         classification, reason = self._classify(duration_s, energy_wh)
+        shot_size = self._shot_size(energy_wh, duration_s) if classification == "brew" else None
 
         self.last_result = CycleResult(
             classification=classification,
@@ -448,6 +460,7 @@ class CoffeeCycleTracker:
             signature_seconds=self.signature_seconds,
             signature_started_after_s=self.signature_started_after_s,
             reason=reason,
+            shot_size=shot_size,
         )
         self.active = False
         self.ended_at = ended_at
@@ -459,6 +472,11 @@ class CoffeeCycleTracker:
             self._roll_today()
             self.today_count += 1
             self.total_brews += 1
+            self.last_shot_size = shot_size
+            if shot_size == "double":
+                self.doubles_today += 1
+            else:
+                self.singles_today += 1
 
         if self.debug_recording and self._samples:
             self._dump_trace(self.last_result)
@@ -526,6 +544,12 @@ class CoffeeCycleTracker:
         self.hass.async_add_executor_job(_write_json, path, data)
         _LOGGER.info("Coffee cycle trace written: %s", path)
 
+    def _shot_size(self, energy_wh: float | None, duration_s: float) -> str:
+        """Classify a brew as single/double, by energy (falls back to duration)."""
+        if energy_wh is not None:
+            return "double" if energy_wh >= self.thresholds.double_shot_min_energy_wh else "single"
+        return "double" if duration_s >= 22.0 else "single"
+
     def _classify(self, duration_s: float, energy_wh: float | None) -> tuple[str, str]:
         return classify_cycle(
             self.thresholds,
@@ -556,6 +580,8 @@ class CoffeeCycleTracker:
         if today != self.today:
             self.today = today
             self.today_count = 0
+            self.singles_today = 0
+            self.doubles_today = 0
 
     @callback
     def _cancel_all_timers(self) -> None:
@@ -595,6 +621,9 @@ class CoffeeCycleTracker:
         total_brews: int,
         today: str | None,
         last_result: CycleResult | None,
+        singles_today: int = 0,
+        doubles_today: int = 0,
+        last_shot_size: str | None = None,
     ) -> None:
         """Restore tracker state from entity attributes."""
         self.active = active
@@ -606,6 +635,9 @@ class CoffeeCycleTracker:
         self.max_power_w = max_power_w
         self.today_count = today_count
         self.total_brews = total_brews
+        self.singles_today = singles_today
+        self.doubles_today = doubles_today
+        self.last_shot_size = last_shot_size
         if today:
             self.today = datetime.fromisoformat(today).date()
         self.last_result = last_result

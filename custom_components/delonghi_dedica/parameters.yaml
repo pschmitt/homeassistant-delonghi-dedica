@@ -11,8 +11,10 @@
 # which is why peak power and energy do NOT discriminate; the power *shape* does.
 
 # --- candidate detection (when a cycle starts / ends) ---
-# Start the candidate at the low-power pre-infusion ramp, not the heater peak.
-start_threshold_w: 150.0
+# Start the candidate when power crosses this. Above the machine's keep-warm
+# maintenance pulses (~280 W) so they don't register as phantom cycles, but well
+# below a real brew/heat-up (>1 kW), which is reached within a second or two.
+start_threshold_w: 300.0
 idle_threshold_w: 25.0
 start_confirm_seconds: 3.0
 # Must exceed within-brew pump-off dips (~2-4 s) yet stay below the gap between
@@ -48,6 +50,10 @@ brew_min_peak_w: 800.0
 # plateau is the thermoblock saturating during a brew (a Dedica double runs the
 # element flat-out ~22 s, identical in shape to a heat-up). ~thermoblock cool time.
 warm_window_seconds: 900.0
+# Shot size: a brew at or above this energy is a double, otherwise a single.
+# Observed: doubles ~6.2-6.3 Wh, singles ~2.1 Wh (clean ~3x gap). Falls back to
+# duration (>=22 s = double) only if no energy sensor is configured.
+double_shot_min_energy_wh: 4.0
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0

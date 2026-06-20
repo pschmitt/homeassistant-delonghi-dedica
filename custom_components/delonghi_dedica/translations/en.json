@@ -83,6 +83,15 @@
       "coffees_today": {
         "name": "Coffees today"
       },
+      "singles_today": {
+        "name": "Singles today"
+      },
+      "doubles_today": {
+        "name": "Doubles today"
+      },
+      "last_shot_size": {
+        "name": "Last shot size"
+      },
       "total_brews": {
         "name": "Total brews"
       },

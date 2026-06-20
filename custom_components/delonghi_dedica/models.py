@@ -25,6 +25,8 @@ class CycleResult:
     signature_seconds: float
     signature_started_after_s: float | None
     reason: str
+    # "single" / "double" for brews, None otherwise (by energy; see _shot_size)
+    shot_size: str | None = None
 
 
 @dataclass(slots=True)
@@ -54,3 +56,4 @@ class Thresholds:
     brew_min_transitions: int
     brew_min_peak_w: float
     warm_window_seconds: float
+    double_shot_min_energy_wh: float

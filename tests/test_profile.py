@@ -58,6 +58,7 @@ THRESHOLDS = Thresholds(
     brew_min_transitions=4,
     brew_min_peak_w=800.0,
     warm_window_seconds=900.0,
+    double_shot_min_energy_wh=4.0,
 )
 
 WARM = 60.0     # idle seconds before the cycle: machine recently used

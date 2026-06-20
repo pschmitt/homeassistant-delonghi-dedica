@@ -64,6 +64,9 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             total_brews=int(attrs.get("total_brews", 0)),
             today=attrs.get("today"),
             last_result=last_result,
+            singles_today=int(attrs.get("singles_today", 0)),
+            doubles_today=int(attrs.get("doubles_today", 0)),
+            last_shot_size=attrs.get("last_shot_size"),
         )
 
     @property
@@ -87,6 +90,9 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             "cooldown_until": self.tracker.cooldown_until.isoformat() if self.tracker.cooldown_until else None,
             "today": self.tracker.today.isoformat(),
             "today_count": self.tracker.today_count,
+            "singles_today": self.tracker.singles_today,
+            "doubles_today": self.tracker.doubles_today,
+            "last_shot_size": self.tracker.last_shot_size,
             "total_brews": self.tracker.total_brews,
         }
         if result is not None:
@@ -109,6 +115,7 @@ def _result_attrs(result: CycleResult) -> dict:
         "last_signature_seen": result.signature_seen,
         "last_signature_seconds": result.signature_seconds,
         "last_signature_started_after_s": result.signature_started_after_s,
+        "last_shot_size": result.shot_size,
     }
 
 
@@ -135,4 +142,5 @@ def _restore_result(attrs: dict) -> CycleResult | None:
         if attrs.get("last_signature_started_after_s") is not None
         else None,
         reason=str(attrs.get("last_reason", "")),
+        shot_size=attrs.get("last_shot_size"),
     )

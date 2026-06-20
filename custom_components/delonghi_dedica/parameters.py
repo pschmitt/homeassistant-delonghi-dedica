@@ -40,6 +40,7 @@ _FALLBACK: dict[str, float | int] = {
     "brew_min_transitions": 4,
     "brew_min_peak_w": 800.0,
     "warm_window_seconds": 900.0,
+    "double_shot_min_energy_wh": 4.0,
     # legacy signature band
     "signature_min_w": 30.0,
     "signature_max_w": 300.0,
