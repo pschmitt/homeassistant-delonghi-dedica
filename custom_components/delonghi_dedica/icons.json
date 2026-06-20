@@ -17,10 +17,7 @@
       "last_max_power": "mdi:flash",
       "last_transitions": "mdi:sine-wave",
       "last_high_run": "mdi:chart-bell-curve-cumulative",
-      "last_reason": "mdi:information-outline",
-      "last_shot_size": "mdi:cup",
-      "singles_today": "mdi:cup-outline",
-      "doubles_today": "mdi:cup"
+      "last_reason": "mdi:information-outline"
     },
     "switch": {
       "debug_recording": "mdi:record-rec"

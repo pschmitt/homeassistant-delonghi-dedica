@@ -52,11 +52,6 @@ brew_min_peak_w: 800.0
 # plateau is the thermoblock saturating during a brew (a Dedica double runs the
 # element flat-out ~22 s, identical in shape to a heat-up). ~thermoblock cool time.
 warm_window_seconds: 900.0
-# Shot size: a brew whose longest continuous >1 kW run is at or above this is a
-# double, otherwise a single. A double saturates the thermoblock (long solid
-# plateau), a single lets it cycle. Observed: doubles 9-15 s, singles 2-3 s.
-# (Energy is NOT used — it overlaps: a single can be 4.9 Wh, a double 4.4 Wh.)
-double_shot_min_run_seconds: 6.0
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0

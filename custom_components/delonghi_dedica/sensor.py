@@ -25,10 +25,7 @@ async def async_setup_entry(
             LastClassificationSensor(tracker),
             LastDurationSensor(tracker),
             LastEnergySensor(tracker),
-            LastShotSizeSensor(tracker),
             CoffeesTodaySensor(tracker),
-            SinglesTodaySensor(tracker),
-            DoublesTodaySensor(tracker),
             TotalBrewsSensor(tracker),
             # diagnostics: the features the classifier decided on (handy for tuning)
             LastMaxPowerSensor(tracker),
@@ -71,13 +68,7 @@ class LastClassificationSensor(_CoffeeSensor):
 
     @property
     def native_value(self) -> str | None:
-        result = self.tracker.last_result
-        if result is None:
-            return None
-        # Brews show their size, e.g. "brew (double)".
-        if result.classification == "brew" and result.shot_size:
-            return f"brew ({result.shot_size})"
-        return result.classification
+        return self.tracker.last_result.classification if self.tracker.last_result else None
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -86,7 +77,6 @@ class LastClassificationSensor(_CoffeeSensor):
             return {}
         return {
             "reason": result.reason,
-            "shot_size": result.shot_size,
             "max_power_w": result.max_power_w,
             "transitions": result.transitions,
             "max_high_run_s": result.max_high_run_s,
@@ -123,18 +113,6 @@ class LastEnergySensor(_CoffeeSensor):
         return round(result.energy_wh, 3) if result and result.energy_wh is not None else None
 
 
-class LastShotSizeSensor(_CoffeeSensor):
-    _attr_icon = "mdi:cup"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "last_shot_size", "Last shot size")
-
-    @property
-    def native_value(self) -> str | None:
-        return self.tracker.last_shot_size
-
-
 class CoffeesTodaySensor(_CoffeeSensor):
     _attr_state_class = SensorStateClass.TOTAL
     _attr_icon = "mdi:coffee-to-go"
@@ -145,30 +123,6 @@ class CoffeesTodaySensor(_CoffeeSensor):
     @property
     def native_value(self) -> int:
         return self.tracker.today_count
-
-
-class SinglesTodaySensor(_CoffeeSensor):
-    _attr_state_class = SensorStateClass.TOTAL
-    _attr_icon = "mdi:cup-outline"
-
-    def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "singles_today", "Singles today")
-
-    @property
-    def native_value(self) -> int:
-        return self.tracker.singles_today
-
-
-class DoublesTodaySensor(_CoffeeSensor):
-    _attr_state_class = SensorStateClass.TOTAL
-    _attr_icon = "mdi:cup"
-
-    def __init__(self, tracker: CoffeeCycleTracker) -> None:
-        super().__init__(tracker, "doubles_today", "Doubles today")
-
-    @property
-    def native_value(self) -> int:
-        return self.tracker.doubles_today
 
 
 class TotalBrewsSensor(_CoffeeSensor):
