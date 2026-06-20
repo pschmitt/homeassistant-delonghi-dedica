@@ -2,10 +2,12 @@
 
 Fires ``started`` immediately when a candidate cycle begins, then ``brewing`` the
 moment a brew is confirmed mid-cycle (the pump only runs to dispense, so this is
-an early positive verdict), and finally the classification (``brew`` /
-``steam_or_hot_water`` / ``heating_up`` / ``ignored``) when it ends. Steam and
+an early positive verdict), and finally a completed-cycle event when it ends:
+``brewed`` (past tense, the finished brew — distinct from in-progress
+``brewing``) / ``steam_or_hot_water`` / ``heating_up`` / ``ignored``. Steam and
 heat-ups have no early signal — they are decided by the absence of pump, i.e. at
-the end. The clean trigger for automations without polling the sensors.
+the end. The raw classification label is also in the event data as
+``classification``. The clean trigger for automations without polling the sensors.
 """
 
 from __future__ import annotations
@@ -21,7 +23,11 @@ from .const import DOMAIN
 from .entity import CoffeeCycleEntity
 from .tracker import CoffeeCycleTracker
 
-EVENT_TYPES = ["started", "brewing", "brew", "steam_or_hot_water", "heating_up", "ignored"]
+# Lifecycle event types. Past tense "brewed" marks the *completed* brew, distinct
+# from the mid-cycle "brewing" in-progress signal. The classification label stays
+# "brew" (a noun, like steam_or_hot_water / heating_up); only the finished-cycle
+# event is mapped to "brewed" for clear wording.
+EVENT_TYPES = ["started", "brewing", "brewed", "steam_or_hot_water", "heating_up", "ignored"]
 
 
 async def async_setup_entry(
@@ -89,13 +95,16 @@ class CycleEvent(CoffeeCycleEntity, EventEntity):
                 },
             )
 
-        # Final classification once the cycle completes.
+        # Final classification once the cycle completes. A finished brew fires as
+        # "brewed" (past tense) so it reads as done, distinct from "brewing".
         result = self.tracker.last_result
         if result is not None and result.ended_at != self._last_ended_at:
             self._last_ended_at = result.ended_at
+            event_type = "brewed" if result.classification == "brew" else result.classification
             self._trigger_event(
-                result.classification,
+                event_type,
                 {
+                    "classification": result.classification,
                     "reason": result.reason,
                     "duration_s": round(result.duration_s, 1),
                     "energy_wh": round(result.energy_wh, 3) if result.energy_wh is not None else None,
