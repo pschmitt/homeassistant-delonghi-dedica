@@ -56,4 +56,4 @@ class Thresholds:
     brew_min_transitions: int
     brew_min_peak_w: float
     warm_window_seconds: float
-    double_shot_min_energy_wh: float
+    double_shot_min_run_seconds: float

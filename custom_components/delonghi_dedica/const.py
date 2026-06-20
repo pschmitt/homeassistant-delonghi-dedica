@@ -40,7 +40,7 @@ CONF_SUSTAINED_HEAT_RUN_SECONDS = "sustained_heat_run_seconds"
 CONF_BREW_MIN_TRANSITIONS = "brew_min_transitions"
 CONF_BREW_MIN_PEAK_W = "brew_min_peak_w"
 CONF_WARM_WINDOW_SECONDS = "warm_window_seconds"
-CONF_DOUBLE_SHOT_MIN_ENERGY_WH = "double_shot_min_energy_wh"
+CONF_DOUBLE_SHOT_MIN_RUN_SECONDS = "double_shot_min_run_seconds"
 CONF_RESET_TODAY = "reset_today"
 CONF_RESET_TOTAL = "reset_total"
 CONF_ENTRY_ID = "entry_id"
@@ -74,7 +74,7 @@ DEFAULT_SUSTAINED_HEAT_RUN_SECONDS = PARAMS["sustained_heat_run_seconds"]
 DEFAULT_BREW_MIN_TRANSITIONS = PARAMS["brew_min_transitions"]
 DEFAULT_BREW_MIN_PEAK_W = PARAMS["brew_min_peak_w"]
 DEFAULT_WARM_WINDOW_SECONDS = PARAMS["warm_window_seconds"]
-DEFAULT_DOUBLE_SHOT_MIN_ENERGY_WH = PARAMS["double_shot_min_energy_wh"]
+DEFAULT_DOUBLE_SHOT_MIN_RUN_SECONDS = PARAMS["double_shot_min_run_seconds"]
 
 ISSUE_POWER_SENSOR_NOT_FOUND = "power_sensor_not_found"
 ISSUE_ENERGY_SENSOR_NOT_FOUND = "energy_sensor_not_found"
