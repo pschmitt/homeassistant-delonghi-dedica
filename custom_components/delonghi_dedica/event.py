@@ -27,7 +27,7 @@ from .tracker import CoffeeCycleTracker
 # from the mid-cycle "brewing" in-progress signal. The classification label stays
 # "brew" (a noun, like steam_or_hot_water / heating_up); only the finished-cycle
 # event is mapped to "brewed" for clear wording.
-EVENT_TYPES = ["started", "brewing", "brewed", "steam_or_hot_water", "heating_up", "ignored"]
+EVENT_TYPES = ["started", "brewing", "brewed", "steam_or_hot_water", "heating_up", "flush", "ignored"]
 
 
 async def async_setup_entry(

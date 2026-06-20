@@ -161,13 +161,35 @@ class TestProfileClassification(unittest.TestCase):
 
     # --- flush / hot water ---
 
-    def test_flush_has_no_heater(self) -> None:
+    def test_flush_no_pump_data_is_legacy_steam(self) -> None:
+        # No pump signal available (pump_run_s omitted): can't tell -> legacy label.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
                 transitions=0, max_high_run_s=0.0, idle_before_s=WARM,
             ),
             ("steam_or_hot_water", "no_heater"),
+        )
+
+    def test_flush_is_pump_only_low_power(self) -> None:
+        # Real flush: heater never engages (~50 W), pump pushes water through.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
+                transitions=0, max_high_run_s=0.0, idle_before_s=WARM, pump_run_s=14.0,
+            ),
+            ("flush", "pump_only"),
+        )
+
+    def test_low_power_no_pump_is_ignored(self) -> None:
+        # Low-power blip with no pump (e.g. a keep-warm pulse that started a
+        # candidate) -> ignored, not a flush.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=6.0, energy_wh=0.4, max_power_w=290.0,
+                transitions=0, max_high_run_s=0.0, idle_before_s=WARM, pump_run_s=0.0,
+            ),
+            ("ignored", "no_heater_no_pump"),
         )
 
     # --- pump-floor signal (coherent 2PM feed): pump ran => brew; none => steam ---
@@ -299,14 +321,15 @@ class TestProfileClassification(unittest.TestCase):
             ("brew", "pump_detected"),
         )
 
-    def test_flush_still_no_heater_even_with_pump(self) -> None:
-        # A flush is pump-only (no heater) -> the flush gate wins before pump logic.
+    def test_flush_gate_wins_before_pump_brew_logic(self) -> None:
+        # A flush is pump-only (no heater) -> the low-power flush gate wins before
+        # the brew pump logic, so lots of pump seconds still reads flush, not brew.
         self.assertEqual(
             classify_cycle(
                 THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
                 transitions=0, max_high_run_s=0.0, idle_before_s=WARM, pump_run_s=12.0,
             ),
-            ("steam_or_hot_water", "no_heater"),
+            ("flush", "pump_only"),
         )
 
 

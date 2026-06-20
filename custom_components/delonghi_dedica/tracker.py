@@ -307,6 +307,11 @@ class CoffeeCycleTracker:
         if not self.active or self.brew_confirmed:
             return
         th = self.thresholds
+        # A brew runs the heater; a flush is pump-only and never crosses the flush
+        # power ceiling. Require the heater to have engaged so a flush isn't
+        # confirmed as a brew.
+        if self.max_power_w < th.flush_max_power_w:
+            return
         if self.pump_run_s >= th.brew_min_pump_seconds or self.pump_chops >= th.brew_min_pump_chops:
             self.brew_confirmed = True
             _LOGGER.info(
@@ -390,7 +395,7 @@ class CoffeeCycleTracker:
             self._cancel_start_timer()
             return
 
-        if power >= th.start_threshold_w:
+        if self._is_candidate_power():
             self._schedule_start()
         else:
             self._cancel_start_timer()
@@ -405,10 +410,25 @@ class CoffeeCycleTracker:
     @callback
     def _async_confirm_start(self, _now) -> None:
         self._start_cancel = None
-        power = self.current_power_w
-        if power is None or power < self.thresholds.start_threshold_w or self.active:
+        if self.active or not self._is_candidate_power():
             return
         self._start_cycle()
+
+    def _is_candidate_power(self) -> bool:
+        """Should the current sample start (or sustain) a candidate cycle?
+
+        A heater-driven cycle crosses the high start threshold (brew / steam /
+        heat-up). A flush never does — it's pump-only at ~40 W — so also start on
+        the pump signature. The keep-warm maintenance pulse (~280 W heater, below
+        the start threshold and not a pump signature) matches neither, so it still
+        doesn't create a phantom cycle.
+        """
+        power = self.current_power_w
+        if power is None:
+            return False
+        if power >= self.thresholds.start_threshold_w:
+            return True
+        return self._in_pump_band(power, self.current_i, self.current_pf)
 
     @callback
     def _start_cycle(self) -> None:

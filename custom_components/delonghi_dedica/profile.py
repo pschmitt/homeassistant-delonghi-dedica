@@ -27,7 +27,11 @@ shot-duration bounds is treated as a brew; on a COLD machine a sustained >1 kW
 plateau is the warm-up and a choppy heater-engaged cycle is a brew. Caveat:
 in this fallback warm STEAM is power-indistinguishable from a warm brew.
 
-- flush / hot water: the heating element never fires -> low peak power (~35 W).
+- flush: the heating element never fires (low peak ~35-50 W) but the pump runs
+  (water pushed through, no coffee). Heater-off + no pump -> ignored.
+
+Classifications: ``brew`` / ``steam_or_hot_water`` / ``heating_up`` / ``flush`` /
+``ignored``.
 """
 
 from __future__ import annotations
@@ -48,9 +52,16 @@ def classify_cycle(
     pump_chops: int | None = None,
 ) -> tuple[str, str]:
     """Classify a completed candidate from the pump floor + power shape."""
-    # Flush / hot water: the heating element never really engages (flat low power).
+    # Heater never engaged (flat low power, no >~400 W heater burst). If the pump
+    # ran, water was pushed through with no heat -> a flush. If nothing pumped, it
+    # was a stray low-power blip (e.g. a keep-warm pulse) -> ignore. On a feed with
+    # no pump signal we can't tell, so keep the legacy steam/hot-water label.
     if max_power_w < thresholds.flush_max_power_w:
-        return "steam_or_hot_water", "no_heater"
+        if pump_run_s is None:
+            return "steam_or_hot_water", "no_heater"
+        if pump_run_s > 0:
+            return "flush", "pump_only"
+        return "ignored", "no_heater_no_pump"
 
     over_energy = energy_wh is not None and energy_wh > thresholds.max_energy_wh
 
