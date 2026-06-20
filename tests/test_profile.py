@@ -60,7 +60,7 @@ THRESHOLDS = Thresholds(
     warm_window_seconds=900.0,
     pump_floor_min_w=10.0,
     pump_floor_max_w=150.0,
-    brew_min_pump_seconds=2.0,
+    brew_min_pump_seconds=1.0,
 )
 
 WARM = 60.0     # idle seconds before the cycle: machine recently used
@@ -177,6 +177,18 @@ class TestProfileClassification(unittest.TestCase):
             classify_cycle(
                 THRESHOLDS, duration_s=28.0, energy_wh=8.5, max_power_w=1389.0,
                 transitions=2, max_high_run_s=22.0, idle_before_s=WARM, pump_run_s=8.0,
+            ),
+            ("brew", "pump_detected"),
+        )
+
+    def test_saturated_double_with_minimal_pump_is_brew(self) -> None:
+        # Real case 2026-06-20: a double saturated the thermoblock (heater nearly
+        # continuous), so at 1 Hz only ~1 s of pump floor was caught. Must still
+        # be a brew — steam/heat-ups show true zero. Regression for the old 2.0 s.
+        self.assertEqual(
+            classify_cycle(
+                THRESHOLDS, duration_s=19.0, energy_wh=3.17, max_power_w=1249.0,
+                transitions=3, max_high_run_s=8.0, idle_before_s=WARM, pump_run_s=1.0,
             ),
             ("brew", "pump_detected"),
         )

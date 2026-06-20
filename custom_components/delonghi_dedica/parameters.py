@@ -43,7 +43,7 @@ _FALLBACK: dict[str, float | int] = {
     # pump detection (2026-06 — coherent 2PM feed)
     "pump_floor_min_w": 10.0,
     "pump_floor_max_w": 150.0,
-    "brew_min_pump_seconds": 2.0,
+    "brew_min_pump_seconds": 1.0,
     # legacy signature band
     "signature_min_w": 30.0,
     "signature_max_w": 300.0,

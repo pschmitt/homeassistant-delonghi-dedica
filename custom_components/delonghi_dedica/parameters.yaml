@@ -64,7 +64,14 @@ warm_window_seconds: 900.0
 # /config/coffee_cycle_traces/README.md (2PM Gen4 traces, 2026-06-20).
 pump_floor_min_w: 10.0
 pump_floor_max_w: 150.0
-brew_min_pump_seconds: 2.0
+# A brew shows *some* pump floor even when the thermoblock saturates and runs the
+# heater nearly flat-out (a double): at 1 Hz only the brief heater-off gaps catch
+# the ~40 W floor, so as little as ~1 s is seen. Steam/heat-ups show TRUE ZERO in
+# their gaps (no pump), so ~1 s of floor is already a reliable brew tell. Set just
+# at one 1 Hz sample; raise only if heater on/off ramp transients (a sample landing
+# mid-band on the edge) start causing false brews. Observed 2026-06-20: a double
+# saturated to pump_run_s=1.0 and was wrongly called steam at the old 2.0.
+brew_min_pump_seconds: 1.0
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0
