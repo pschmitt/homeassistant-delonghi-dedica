@@ -338,6 +338,9 @@ class CoffeeCycleTracker:
             return
         if self.pump_run_s >= th.brew_min_pump_seconds or self.pump_chops >= th.brew_min_pump_chops:
             self.brew_confirmed = True
+            # A confirmed brew means the machine is already hot -> mark it ready now,
+            # rather than waiting for the cycle to finish.
+            self._mark_heated()
             _LOGGER.info(
                 "Coffee brew confirmed early (pump_run=%.1fs, chops=%d)",
                 self.pump_run_s,
