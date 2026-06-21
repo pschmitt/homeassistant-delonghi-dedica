@@ -18,8 +18,8 @@ Built for and tested with this specific De'Longhi pairing:
 
 | | Device | Role |
 | --- | --- | --- |
-| <img src="docs/images/dedica-ec685m.png" width="150" alt="De'Longhi Dedica Style EC 685.M"> | **De'Longhi Dedica Style EC 685.M** espresso machine — [product page](https://www.delonghi.com/de-de/produkte/kaffee/kaffeemaschinen/espressomaschinen/dedica-style-ec-685m-0132106138) | Cycle detector: brew / steam / heating-up / flush. Thermoblock, ~1300 W. |
-| <img src="docs/images/grinder-kg520m.png" width="150" alt="De'Longhi Dedica KG520.M grinder"> | **De'Longhi Dedica KG520.M** coffee grinder — [product page](https://www.delonghi.com/de-de/kg520-m-dedica-elektrische-kaffeemuehle/p/KG520.M) | Grinder device: grind run detection. |
+| <img src="docs/images/dedica-ec685m.png" width="240" alt="De'Longhi Dedica Style EC 685.M"> | **De'Longhi Dedica Style EC 685.M** espresso machine — [product page](https://www.delonghi.com/de-de/produkte/kaffee/kaffeemaschinen/espressomaschinen/dedica-style-ec-685m-0132106138) | Cycle detector: brew / steam / heating-up / flush. Thermoblock, ~1300 W. |
+| <img src="docs/images/grinder-kg520m.png" width="240" alt="De'Longhi Dedica KG520.M grinder"> | **De'Longhi Dedica KG520.M** coffee grinder — [product page](https://www.delonghi.com/de-de/kg520-m-dedica-elektrische-kaffeemuehle/p/KG520.M) | Grinder device: grind run detection. |
 
 **Power meter (espresso machine):** developed on a **Shelly 2PM Gen4** (`S2PMG4`),
 wired inline. A coherent 2-channel meter like this is **required** for the espresso
