@@ -56,8 +56,8 @@
       "active": {
         "name": "Active"
       },
-      "ready": {
-        "name": "Ready"
+      "heated_up": {
+        "name": "Heated up"
       }
     },
     "event": {

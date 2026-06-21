@@ -21,7 +21,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([ActiveBinarySensor(tracker), ReadyBinarySensor(tracker)])
+    async_add_entities([ActiveBinarySensor(tracker), HeatedUpBinarySensor(tracker)])
 
 
 class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
@@ -101,21 +101,27 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
         return attrs
 
 
-class ReadyBinarySensor(CoffeeCycleEntity, BinarySensorEntity):
+class HeatedUpBinarySensor(CoffeeCycleEntity, BinarySensorEntity):
     """Whether the machine is heated up (at brewing temperature).
 
-    On after any heater-engaged cycle (heat-up / brew / steam) finishes; off after
+    On as soon as a brew is confirmed (the machine must be hot), and after any
+    heater-engaged cycle (heat-up / steam) finishes; off after
     ``ready_timeout_seconds`` with no further heater activity (the thermoblock
     cools / the machine auto powers off). Lets a "start coffee" automation skip
     toggling the power when the machine is already hot.
+
+    device_class HEAT -> on reads as "Hot", off as "Normal".
     """
 
-    _attr_name = "Ready"
-    _attr_translation_key = "ready"
+    _attr_name = "Heated up"
+    _attr_translation_key = "heated_up"
+    _attr_device_class = BinarySensorDeviceClass.HEAT
     _attr_icon = "mdi:coffee-maker-check"
 
     def __init__(self, tracker: CoffeeCycleTracker) -> None:
         super().__init__(tracker)
+        # unique_id kept as the original "_ready" so the existing entity is reused
+        # (entity_id renamed to ..._heated_up in the registry); avoids an orphan.
         self._attr_unique_id = f"{tracker.config_entry.entry_id}_ready"
 
     @property
