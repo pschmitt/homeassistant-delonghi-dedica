@@ -26,7 +26,7 @@ _FALLBACK: dict[str, float | int] = {
     "idle_threshold_w": 25.0,
     "start_confirm_seconds": 3.0,
     "idle_confirm_seconds": 6.0,
-    "cooldown_seconds": 20.0,
+    "cooldown_seconds": 5.0,
     "min_duration_seconds": 10.0,
     "max_duration_seconds": 180.0,
     "min_energy_wh": 0.8,

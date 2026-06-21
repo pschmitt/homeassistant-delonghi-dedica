@@ -438,11 +438,16 @@ class CoffeeCycleTracker:
         heater_candidate = power >= th.start_threshold_w
 
         if self.in_cooldown:
-            # Heater re-triggers stay suppressed during cooldown (cycle tail /
-            # back-to-back merge); a pump-only flush is genuine new activity, so it
-            # may start — flushes often follow a steam/brew inside the cooldown.
+            # The previous cycle already ended (idle was confirmed), so a fresh
+            # heater cycle or a pump-only flush here is genuine new activity, not
+            # the tail — let it start. This is what lets a brew right after a
+            # heat-up / steam be caught instead of swallowed by the cooldown. (A
+            # tail can't phantom-start: post-idle power is ~0, and the keep-warm
+            # pulse is below the start threshold.)
             if flush_candidate:
                 self._start_cycle()
+            elif heater_candidate:
+                self._schedule_start()
             else:
                 self._cancel_start_timer()
             return

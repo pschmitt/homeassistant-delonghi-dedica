@@ -20,7 +20,10 @@ start_confirm_seconds: 3.0
 # Must exceed within-brew pump-off dips (~2-4 s) yet stay below the gap between
 # back-to-back shots (~5-6 s). Tight window — see README "merge" open item.
 idle_confirm_seconds: 6.0
-cooldown_seconds: 20.0
+# Brief settle period after a cycle ends. NOT a hard block any more — a genuine
+# new heater cycle or flush may start during it (a brew right after a heat-up was
+# being swallowed by the old 20 s). Kept short just to debounce the finish moment.
+cooldown_seconds: 5.0
 # Short singles run ~13 s (and the ~6 s idle-confirm tail inflates this). 10 s
 # keeps real shots; the peak>=brew_min_peak gate keeps out low-power noise.
 min_duration_seconds: 10.0
