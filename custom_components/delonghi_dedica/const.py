@@ -53,6 +53,12 @@ CONF_FLUSH_START_STROKES = "flush_start_strokes"
 CONF_PUMP_WINDOW_SECONDS = "pump_window_seconds"
 CONF_PREROLL_FEATURE_SECONDS = "preroll_feature_seconds"
 CONF_READY_TIMEOUT_SECONDS = "ready_timeout_seconds"
+CONF_GRINDER_POWER_SENSOR = "grinder_power_sensor"
+CONF_GRINDER_ENERGY_SENSOR = "grinder_energy_sensor"
+# The grinder sits on switch:1 of the same Shelly; these are its default Shelly
+# integration sensors. Overridable via config-entry options.
+DEFAULT_GRINDER_POWER_SENSOR = "sensor.kitchen_coffee_grinder_power"
+DEFAULT_GRINDER_ENERGY_SENSOR = "sensor.kitchen_coffee_grinder_energy"
 CONF_RESET_TODAY = "reset_today"
 CONF_RESET_TOTAL = "reset_total"
 CONF_ENTRY_ID = "entry_id"

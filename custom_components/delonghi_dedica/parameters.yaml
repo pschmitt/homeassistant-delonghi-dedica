@@ -122,6 +122,16 @@ preroll_feature_seconds: 20.0
 # when the machine is already hot. Tune to match the machine's auto-off time.
 ready_timeout_seconds: 1800.0
 
+# --- coffee grinder run detection (switch:1 of the shared Shelly) ---
+# A grind is a clean power block (~130 W measured) bracketed by zero, so simple
+# thresholds suffice. Duration is NOT a detection gate (it's user-configurable on
+# the grinder) — grind_min_duration only filters sub-second electrical blips.
+grind_start_w: 50.0
+grind_idle_w: 10.0
+grind_start_confirm_seconds: 1.0
+grind_idle_confirm_seconds: 3.0
+grind_min_duration_seconds: 0.5
+
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0
 signature_max_w: 300.0

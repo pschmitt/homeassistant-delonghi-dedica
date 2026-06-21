@@ -36,6 +36,16 @@ class CycleResult:
 
 
 @dataclass(slots=True)
+class GrindResult:
+    """A completed coffee-grinder run."""
+
+    started_at: datetime
+    ended_at: datetime
+    duration_s: float
+    energy_wh: float | None
+
+
+@dataclass(slots=True)
 class Thresholds:
     """Runtime detection thresholds."""
 

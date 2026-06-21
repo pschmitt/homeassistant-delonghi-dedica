@@ -23,7 +23,12 @@ from .const import (
     PLATFORMS,
     SERVICE_RESET_COUNTERS,
 )
+from .grinder import GrinderTracker
 from .tracker import CoffeeCycleTracker
+
+
+def _grinder_key(entry: ConfigEntry) -> str:
+    return f"{entry.entry_id}_grinder"
 
 SERVICE_RESET_COUNTERS_SCHEMA = vol.Schema(
     {
@@ -60,10 +65,13 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up De'Longhi Dedica from a config entry."""
     tracker = CoffeeCycleTracker(hass, entry)
+    grinder = GrinderTracker(hass, entry)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = tracker
+    hass.data[DOMAIN][_grinder_key(entry)] = grinder
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await tracker.async_start()
+    await grinder.async_start()
     _async_check_sensors(hass, entry)
 
     entry.async_on_unload(entry.add_update_listener(lambda _hass, _entry: _entry.async_schedule_reload()))
@@ -74,6 +82,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload De'Longhi Dedica."""
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
     tracker.async_stop()
+    grinder: GrinderTracker | None = hass.data[DOMAIN].get(_grinder_key(entry))
+    if grinder is not None:
+        grinder.async_stop()
 
     for issue in (ISSUE_POWER_SENSOR_NOT_FOUND, ISSUE_ENERGY_SENSOR_NOT_FOUND):
         ir.async_delete_issue(hass, DOMAIN, f"{entry.entry_id}_{issue}")
@@ -81,6 +92,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id, None)
+        hass.data[DOMAIN].pop(_grinder_key(entry), None)
     return unload_ok
 
 

@@ -9,7 +9,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-from .entity import CoffeeCycleEntity
+from .entity import CoffeeCycleEntity, GrinderEntity
+from .grinder import GrinderTracker
 from .tracker import CoffeeCycleTracker
 
 
@@ -19,6 +20,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
+    grinder: GrinderTracker = hass.data[DOMAIN][f"{entry.entry_id}_grinder"]
     async_add_entities(
         [
             StateSensor(tracker),
@@ -34,6 +36,12 @@ async def async_setup_entry(
             LastPumpRunSensor(tracker),
             LastPumpChopsSensor(tracker),
             LastReasonSensor(tracker),
+            # grinder (its own device)
+            GrinderLastRunSensor(grinder),
+            GrinderLastDurationSensor(grinder),
+            GrinderLastEnergySensor(grinder),
+            GrinderTodaySensor(grinder),
+            GrinderTotalSensor(grinder),
         ]
     )
 
@@ -236,3 +244,80 @@ class LastReasonSensor(_CoffeeSensor):
     def native_value(self) -> str | None:
         result = self.tracker.last_result
         return result.reason if result else None
+
+
+# --- coffee grinder (its own device) ---
+
+
+class _GrinderSensor(GrinderEntity, SensorEntity):
+    def __init__(self, tracker: GrinderTracker, key: str, name: str) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_grinder_{key}"
+        self._attr_name = name
+        self._attr_translation_key = f"grinder_{key}"
+
+
+class GrinderLastRunSensor(_GrinderSensor):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:coffee-maker"
+
+    def __init__(self, tracker: GrinderTracker) -> None:
+        super().__init__(tracker, "last_run", "Last grind")
+
+    @property
+    def native_value(self):
+        result = self.tracker.last_result
+        return result.ended_at if result else None
+
+
+class GrinderLastDurationSensor(_GrinderSensor):
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:timer-outline"
+
+    def __init__(self, tracker: GrinderTracker) -> None:
+        super().__init__(tracker, "last_duration", "Last duration")
+
+    @property
+    def native_value(self) -> float | None:
+        result = self.tracker.last_result
+        return round(result.duration_s, 1) if result else None
+
+
+class GrinderLastEnergySensor(_GrinderSensor):
+    _attr_native_unit_of_measurement = UnitOfEnergy.WATT_HOUR
+    _attr_icon = "mdi:lightning-bolt-outline"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, tracker: GrinderTracker) -> None:
+        super().__init__(tracker, "last_energy", "Last energy")
+
+    @property
+    def native_value(self) -> float | None:
+        result = self.tracker.last_result
+        return round(result.energy_wh, 3) if result and result.energy_wh is not None else None
+
+
+class GrinderTodaySensor(_GrinderSensor):
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_icon = "mdi:coffee-to-go"
+
+    def __init__(self, tracker: GrinderTracker) -> None:
+        super().__init__(tracker, "grinds_today", "Grinds today")
+
+    @property
+    def native_value(self) -> int:
+        return self.tracker.grinds_today
+
+
+class GrinderTotalSensor(_GrinderSensor):
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_icon = "mdi:counter"
+
+    def __init__(self, tracker: GrinderTracker) -> None:
+        super().__init__(tracker, "total_grinds", "Total grinds")
+
+    @property
+    def native_value(self) -> int:
+        return self.tracker.total_grinds

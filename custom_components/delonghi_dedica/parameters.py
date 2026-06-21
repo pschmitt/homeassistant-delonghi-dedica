@@ -53,6 +53,12 @@ _FALLBACK: dict[str, float | int] = {
     "pump_window_seconds": 4.0,
     "preroll_feature_seconds": 20.0,
     "ready_timeout_seconds": 1800.0,
+    # grinder run detection (switch:1; a grind draws ~130 W, idle 0 W)
+    "grind_start_w": 50.0,
+    "grind_idle_w": 10.0,
+    "grind_start_confirm_seconds": 1.0,
+    "grind_idle_confirm_seconds": 3.0,
+    "grind_min_duration_seconds": 0.5,
     # legacy signature band
     "signature_min_w": 30.0,
     "signature_max_w": 300.0,

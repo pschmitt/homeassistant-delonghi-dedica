@@ -58,6 +58,9 @@
       },
       "heated_up": {
         "name": "Heated up"
+      },
+      "grinding": {
+        "name": "Grinding"
       }
     },
     "event": {
@@ -106,6 +109,21 @@
       },
       "last_reason": {
         "name": "Last reason"
+      },
+      "grinder_last_run": {
+        "name": "Last grind"
+      },
+      "grinder_last_duration": {
+        "name": "Last duration"
+      },
+      "grinder_last_energy": {
+        "name": "Last energy"
+      },
+      "grinder_grinds_today": {
+        "name": "Grinds today"
+      },
+      "grinder_total_grinds": {
+        "name": "Total grinds"
       }
     }
   },

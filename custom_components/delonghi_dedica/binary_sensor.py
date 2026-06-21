@@ -10,8 +10,9 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .entity import CoffeeCycleEntity
-from .models import CycleResult
+from .entity import CoffeeCycleEntity, GrinderEntity
+from .grinder import GrinderTracker
+from .models import CycleResult, GrindResult
 from .tracker import CoffeeCycleTracker
 
 
@@ -21,7 +22,79 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([ActiveBinarySensor(tracker), HeatedUpBinarySensor(tracker)])
+    grinder: GrinderTracker = hass.data[DOMAIN][f"{entry.entry_id}_grinder"]
+    async_add_entities(
+        [
+            ActiveBinarySensor(tracker),
+            HeatedUpBinarySensor(tracker),
+            GrinderGrindingBinarySensor(grinder),
+        ]
+    )
+
+
+class GrinderGrindingBinarySensor(GrinderEntity, RestoreEntity, BinarySensorEntity):
+    """Whether the grinder is currently running.
+
+    Also the persistence anchor for the grinder's counters / last run.
+    """
+
+    _attr_name = "Grinding"
+    _attr_translation_key = "grinding"
+    _attr_icon = "mdi:coffee-maker"
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
+
+    def __init__(self, tracker: GrinderTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_grinder_grinding"
+
+    async def async_added_to_hass(self) -> None:
+        last_state = await self.async_get_last_state()
+        if last_state is not None:
+            attrs = last_state.attributes
+            self.tracker.restore_state(
+                grinds_today=int(attrs.get("grinds_today", 0)),
+                total_grinds=int(attrs.get("total_grinds", 0)),
+                today=attrs.get("today"),
+                last_result=_restore_grind(attrs),
+            )
+        await super().async_added_to_hass()
+
+    @property
+    def is_on(self) -> bool:
+        return self.tracker.grinding
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        t = self.tracker
+        attrs = {
+            "grinds_today": t.grinds_today,
+            "total_grinds": t.total_grinds,
+            "today": t.today.isoformat(),
+        }
+        r = t.last_result
+        if r is not None:
+            attrs.update(
+                {
+                    "last_started_at": r.started_at.isoformat(),
+                    "last_ended_at": r.ended_at.isoformat(),
+                    "last_duration_s": r.duration_s,
+                    "last_energy_wh": r.energy_wh,
+                }
+            )
+        return attrs
+
+
+def _restore_grind(attrs: dict) -> GrindResult | None:
+    started = dt_util.parse_datetime(attrs.get("last_started_at") or "")
+    ended = dt_util.parse_datetime(attrs.get("last_ended_at") or "")
+    if started is None or ended is None:
+        return None
+    return GrindResult(
+        started_at=started,
+        ended_at=ended,
+        duration_s=float(attrs.get("last_duration_s", 0.0)),
+        energy_wh=float(attrs["last_energy_wh"]) if attrs.get("last_energy_wh") is not None else None,
+    )
 
 
 class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
