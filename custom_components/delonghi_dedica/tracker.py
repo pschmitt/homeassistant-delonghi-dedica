@@ -177,8 +177,15 @@ class CoffeeCycleTracker:
 
     @property
     def thresholds(self) -> Thresholds:
-        """Return runtime thresholds from options."""
-        opt = self.config_entry.options
+        """Return runtime thresholds.
+
+        Source of truth is parameters.yaml (via the DEFAULT_* constants). Per-entry
+        config-flow *options* are intentionally ignored here: the flow used to
+        freeze a full snapshot of the defaults into the entry at setup, which then
+        shadowed parameters.yaml forever (stale min_duration/cooldown/etc.). Tuning
+        is done in parameters.yaml + restart, as designed.
+        """
+        opt: dict = {}
         return Thresholds(
             start_threshold_w=float(opt.get(CONF_START_THRESHOLD_W, DEFAULT_START_THRESHOLD_W)),
             idle_threshold_w=float(opt.get(CONF_IDLE_THRESHOLD_W, DEFAULT_IDLE_THRESHOLD_W)),

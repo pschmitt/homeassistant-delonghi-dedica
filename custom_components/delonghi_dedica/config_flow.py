@@ -105,21 +105,18 @@ class CoffeeCycleConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    @staticmethod
-    @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> CoffeeCycleOptionsFlow:
-        return CoffeeCycleOptionsFlow()
-
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             power_sensor = user_input[CONF_POWER_SENSOR]
             await self.async_set_unique_id(power_sensor)
             self._abort_if_unique_id_configured()
+            # No options snapshot: detection thresholds come from parameters.yaml
+            # (the single source of truth). Freezing a snapshot here used to shadow
+            # it with stale values.
             return self.async_create_entry(
                 title="De'Longhi Dedica",
                 data=user_input,
-                options=_default_options(),
             )
         return self.async_show_form(step_id="user", data_schema=_sensor_schema(), errors=errors)
 
@@ -128,32 +125,3 @@ class CoffeeCycleConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             return self.async_update_reload_and_abort(entry, data=user_input)
         return self.async_show_form(step_id="reconfigure", data_schema=_sensor_schema(entry.data))
-
-
-class CoffeeCycleOptionsFlow(OptionsFlow):
-    """Handle options for De'Longhi Dedica."""
-
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-        return self.async_show_form(step_id="init", data_schema=_options_schema(self.config_entry.options))
-
-
-def _default_options() -> dict[str, float]:
-    """Return default detection options."""
-    return {
-        CONF_START_THRESHOLD_W: DEFAULT_START_THRESHOLD_W,
-        CONF_IDLE_THRESHOLD_W: DEFAULT_IDLE_THRESHOLD_W,
-        CONF_START_CONFIRM_SECONDS: DEFAULT_START_CONFIRM_SECONDS,
-        CONF_IDLE_CONFIRM_SECONDS: DEFAULT_IDLE_CONFIRM_SECONDS,
-        CONF_COOLDOWN_SECONDS: DEFAULT_COOLDOWN_SECONDS,
-        CONF_MIN_DURATION_SECONDS: DEFAULT_MIN_DURATION_SECONDS,
-        CONF_MAX_DURATION_SECONDS: DEFAULT_MAX_DURATION_SECONDS,
-        CONF_MIN_ENERGY_WH: DEFAULT_MIN_ENERGY_WH,
-        CONF_MAX_ENERGY_WH: DEFAULT_MAX_ENERGY_WH,
-        CONF_SIGNATURE_MIN_W: DEFAULT_SIGNATURE_MIN_W,
-        CONF_SIGNATURE_MAX_W: DEFAULT_SIGNATURE_MAX_W,
-        CONF_SIGNATURE_CONFIRM_SECONDS: DEFAULT_SIGNATURE_CONFIRM_SECONDS,
-        CONF_MIN_SIGNATURE_SECONDS: DEFAULT_MIN_SIGNATURE_SECONDS,
-        CONF_MAX_SIGNATURE_START_SECONDS: DEFAULT_MAX_SIGNATURE_START_SECONDS,
-    }
