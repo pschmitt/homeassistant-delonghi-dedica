@@ -9,25 +9,141 @@ It is designed to be fed a **high-rate (≈1 Hz) power feed** (e.g. a Shelly
 publishing `apower` over MQTT); the default throttled, change-only power push
 from most plugs is too coarse to resolve the cycle shape.
 
+It also detects the **coffee grinder** as a separate device — and that part needs
+none of the fancy hardware below (see [Grinder](#coffee-grinder)).
+
+## Supported devices
+
+Built for and tested with this specific De'Longhi pairing:
+
+| | Device | Role |
+| --- | --- | --- |
+| <img src="docs/images/dedica-ec685m.png" width="150" alt="De'Longhi Dedica Style EC 685.M"> | **De'Longhi Dedica Style EC 685.M** espresso machine — [product page](https://www.delonghi.com/de-de/produkte/kaffee/kaffeemaschinen/espressomaschinen/dedica-style-ec-685m-0132106138) | Cycle detector: brew / steam / heating-up / flush. Thermoblock, ~1300 W. |
+| <img src="docs/images/grinder-kg520m.png" width="150" alt="De'Longhi Dedica KG520.M grinder"> | **De'Longhi Dedica KG520.M** coffee grinder — [product page](https://www.delonghi.com/de-de/kg520-m-dedica-elektrische-kaffeemuehle/p/KG520.M) | Grinder device: grind run detection. |
+
+**Power meter (espresso machine):** developed on a **Shelly 2PM Gen4** (`S2PMG4`),
+wired inline. A coherent 2-channel meter like this is **required** for the espresso
+machine — a **Shelly Plus 1PM / 1PM (Mini) will NOT work**. See
+[Hardware requirements](#hardware-requirements) for exactly which Shelly models do
+and don't work, and why. (The grinder has no such requirement.)
+
+Other De'Longhi Dedica / thermoblock espresso machines (and similar grinders) will
+most likely work too, but are **untested** — the thresholds in
+[`parameters.yaml`](custom_components/delonghi_dedica/parameters.yaml) can be
+retuned for your unit.
+
+## Hardware requirements
+
+> **These requirements are for the espresso machine only.** The grinder works with
+> any ordinary power sensor — see [Grinder](#coffee-grinder).
+
+Separating a **brew from steam** is the hard part: on a warm machine both fire the
+heater hard, so power level/energy alone can't tell them apart. The tell is the
+**vibratory pump**, which only runs while water is dispensed and shows up as a low
+(~40 W) floor with a distinct **power factor** (~0.6, inductive) in the heater-off
+gaps. Detecting it needs:
+
+- **A coherent power meter wired inline on the machine** — one whose per-sample
+  `apower`, `current`, `voltage` and `pf` agree (`w ≈ v·i·pf`). That coherence is
+  what makes the pump resolvable.
+  - ✅ **Works (tested):** **Shelly 2PM Gen4** (model `S2PMG4`) — the meter this
+    was developed on. **Shelly Plus 2PM** (`SNSW-102P16EU`) is also verified
+    coherent. Both are 2-channel with a relay, so one device meters the machine on
+    one channel and the grinder on the other.
+  - ❌ **Does NOT work:** the single-channel **Shelly Plus 1PM** (Gen2) and
+    **Shelly 1PM Mini Gen4** — they refresh `w` and `i` independently, so the
+    per-sample power factor is meaningless and the pump cannot be detected. A
+    plain/older Shelly **1PM** is likewise unusable for brew-vs-steam. (They'll
+    still load the integration, but only via the degraded fallback below.)
+- **A ≈1 Hz feed.** The default change-only MQTT push (~6 s during a brew) aliases
+  the chopping heater; you need roughly per-second samples (the on-device script
+  below). 1 Hz is the meter's practical ceiling and is enough.
+
+With a coarse or incoherent meter the integration still runs, but the pump-based
+separation degrades to a power-shape/warm-cold heuristic (warm steam may read as a
+brew).
+
+## Setup (espresso machine)
+
+1. **Wire** the machine through a coherent 2PM channel (e.g. `switch:0`).
+2. **Enable MQTT** on the Shelly (Settings → MQTT), pointing at the broker Home
+   Assistant uses.
+3. **Install the on-device logger:** copy [`docs/shelly-power-logger.js`](docs/shelly-power-logger.js)
+   into the Shelly (Settings → Scripts → Add), edit the `USER CONFIG` block
+   (topic + `switch:N`), Save, Start, and enable *Run on boot*. It publishes
+   `{seq,ts,w,v,i,e,pf,f}` to your topic at 1 Hz.
+4. **Add the MQTT sensors** in Home Assistant (e.g. a package under `config.d/`):
+
+   ```yaml
+   mqtt:
+     sensor:
+       - name: "Coffee machine power"
+         unique_id: coffee_machine_power_hires
+         state_topic: "shellies/coffee-machine/power"
+         value_template: "{{ value_json.w }}"
+         unit_of_measurement: "W"
+         device_class: power
+         state_class: measurement
+         expire_after: 30
+         # current/voltage/pf/frequency as attributes -> the detector reads them
+         # to find the inductive pump (the brew-vs-steam signal).
+         json_attributes_topic: "shellies/coffee-machine/power"
+         json_attributes_template: >-
+           {{ {'current': value_json.i, 'voltage': value_json.v,
+               'pf': value_json.pf, 'frequency': value_json.f} | tojson }}
+       - name: "Coffee machine energy"
+         unique_id: coffee_machine_energy_total
+         state_topic: "shellies/coffee-machine/power"
+         value_template: "{{ (value_json.e | float / 1000) | round(6) }}"
+         unit_of_measurement: "kWh"
+         device_class: energy
+         state_class: total_increasing
+   ```
+
+5. **Add the integration** (Settings → Devices & Services → Add → De'Longhi Dedica)
+   and point its **power sensor** at the MQTT power sensor above (and the **energy
+   sensor** at the energy one).
+
 ## Detection model
 
-The classifier works on the **power shape**, not on average power, energy or an
-"extraction band" (all of which fail on a warm machine, where a brew fires the
-heater hard and looks heater-dominated). Three cheap features, in order:
+A cycle is classified into **brew**, **steam**, **heating_up**, **flush**, or
+**ignored** (`event.<...>_cycle` fires `started` → `brewing` → the final type; a
+`reason` attribute explains every verdict). The logic, in order:
 
-1. **Max power** — if the heating element never really engages (low peak), it's a
-   **flush / hot water** (the Dedica's cooling flush is a flat ~35 W).
-2. **Longest continuous run above ~1 kW** — a sustained heating plateau is decisive
-   for **heat-up / steam**. A pump-chopped brew physically can't hold >1 kW for
-   more than ~3 s; heat-ups and steam hold it 6–15 s.
-3. **High↔low transition count** — a **brew**'s pump repeatedly crashes power toward
-   zero between strokes (many crossings) while spiking to ~1400 W.
+1. **Heater never engaged** (low peak power) → pump running = **flush**; no pump =
+   ignored.
+2. **Pump floor** (the primary signal): the inductive pump's low-power, low-pf
+   floor in the heater-off gaps means water was dispensed → **brew**. Counted as
+   seconds in the pump band and, more robustly, **pump "chops"** (a heater-off gap
+   holding pump floor that's flanked by heater on both sides — a real mid-cycle
+   stroke). A saturated double's pre-infusion pump is recovered by replaying the
+   pre-roll at cycle start. Only the pump signature counts (gated on current + pf),
+   so a cold heat-up's heater ramp transients don't fake a brew.
+3. **No pump** → heater-only: a **cold** machine (long idle) is **heating_up**; a
+   **warm** machine is **steam**.
 
-Cycles that don't match the brew shape are classified `steam_or_hot_water` or
-`ignored`, with a `reason` attribute for transparency.
+Because the pump is positively identifiable, a brew is confirmed **mid-cycle** (it
+doesn't wait for the cycle to end). Steam/heat-up have no early signal — they are
+decided by the *absence* of pump, i.e. at the end.
 
 All thresholds live in [`parameters.yaml`](custom_components/delonghi_dedica/parameters.yaml)
-— edit and restart Home Assistant to retune the curves without touching code.
+— edit and restart Home Assistant to retune without touching code.
+
+## Coffee grinder
+
+The grinder is detected as a **separate device** ("Coffee Grinder") and needs
+**none** of the espresso-machine hardware above — no coherent meter, no 1 Hz MQTT
+feed, no on-device script. A grind is just a clean block of power (~130 W) with
+nothing in between, so plain threshold detection on an **ordinary power sensor**
+(even the throttled, change-only one from the Shelly integration) is enough.
+
+Point `grinder_power_sensor` at the grinder's power sensor (defaults to
+`sensor.kitchen_coffee_grinder_power`, i.e. the other channel of the same Shelly).
+It exposes `binary_sensor.<...>_grinding` plus `last_grind` (timestamp),
+`last_duration`, `last_energy`, `grinds_today`, and `total_grinds`. **Grind
+duration is recorded for info only and never gates detection** — it's configurable
+on the grinder itself. Grinder thresholds (`grind_start_w`, `grind_idle_w`, …) are
+also in `parameters.yaml`.
 
 ## Service
 
