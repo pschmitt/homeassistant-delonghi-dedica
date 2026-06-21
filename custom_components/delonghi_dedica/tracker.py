@@ -36,11 +36,13 @@ from .const import (
     CONF_PUMP_FLOOR_MAX_W,
     CONF_PUMP_FLOOR_MIN_W,
     CONF_FLUSH_START_STROKES,
+    CONF_PREROLL_FEATURE_SECONDS,
     CONF_PUMP_I_MAX,
     CONF_PUMP_I_MIN,
     CONF_PUMP_PF_MAX,
     CONF_PUMP_PF_MIN,
     CONF_PUMP_WINDOW_SECONDS,
+    CONF_READY_TIMEOUT_SECONDS,
     CONF_SIGNATURE_CONFIRM_SECONDS,
     CONF_SIGNATURE_MAX_W,
     CONF_SIGNATURE_MIN_W,
@@ -68,11 +70,13 @@ from .const import (
     DEFAULT_PUMP_FLOOR_MAX_W,
     DEFAULT_PUMP_FLOOR_MIN_W,
     DEFAULT_FLUSH_START_STROKES,
+    DEFAULT_PREROLL_FEATURE_SECONDS,
     DEFAULT_PUMP_I_MAX,
     DEFAULT_PUMP_I_MIN,
     DEFAULT_PUMP_PF_MAX,
     DEFAULT_PUMP_PF_MIN,
     DEFAULT_PUMP_WINDOW_SECONDS,
+    DEFAULT_READY_TIMEOUT_SECONDS,
     DEFAULT_SIGNATURE_CONFIRM_SECONDS,
     DEFAULT_SIGNATURE_MAX_W,
     DEFAULT_SIGNATURE_MIN_W,
@@ -111,6 +115,13 @@ class CoffeeCycleTracker:
         self.today_count = 0
         self.total_brews = 0
         self.today = dt_util.now().date()
+
+        # "Ready" (heated up): True once a heater-engaged cycle brought the machine
+        # to temperature; cleared by a timer ready_timeout_seconds after the last
+        # heater activity (cooled down / machine auto power-off).
+        self.ready = False
+        self.last_heater_at: datetime | None = None
+        self._ready_cancel: Callable[[], None] | None = None
 
         self.start_energy_kwh: float | None = None
         self.max_power_w = 0.0
@@ -201,6 +212,8 @@ class CoffeeCycleTracker:
             pump_pf_max=float(opt.get(CONF_PUMP_PF_MAX, DEFAULT_PUMP_PF_MAX)),
             flush_start_strokes=int(opt.get(CONF_FLUSH_START_STROKES, DEFAULT_FLUSH_START_STROKES)),
             pump_window_seconds=float(opt.get(CONF_PUMP_WINDOW_SECONDS, DEFAULT_PUMP_WINDOW_SECONDS)),
+            preroll_feature_seconds=float(opt.get(CONF_PREROLL_FEATURE_SECONDS, DEFAULT_PREROLL_FEATURE_SECONDS)),
+            ready_timeout_seconds=float(opt.get(CONF_READY_TIMEOUT_SECONDS, DEFAULT_READY_TIMEOUT_SECONDS)),
         )
 
     @property
@@ -281,6 +294,7 @@ class CoffeeCycleTracker:
             unsub()
         self._unsubs.clear()
         self._cancel_all_timers()
+        self._cancel_ready_timer()
 
     @callback
     def _async_state_changed(self, event: Event) -> None:
@@ -487,11 +501,16 @@ class CoffeeCycleTracker:
         self.brew_confirmed = False
         self._pump_strokes = 0
         self._cur_high_run_s = 0.0
-        self._was_high = float(self.current_power_w or 0.0) > self.thresholds.transition_high_w
+        self._was_high = False
         self.start_energy_kwh = self._energy_kwh()
         self._last_power_changed_at = dt_util.utcnow()
         self._signature_band_started_at = None
         self._cooldown_until = None
+        # Seed features from the pre-roll so a brew's pre-infusion pump (which fires
+        # before the start is confirmed, and is consumed as the start trigger) is
+        # counted — otherwise a saturated double whose only pump signal is the
+        # pre-infusion reads as steam.
+        self._seed_features_from_preroll(now)
         # Seed recording from the last 60 s of pre-roll so the low-power onset ramp
         # is captured without dragging in the previous cycle (keeps trace files clean).
         if self.debug_recording:
@@ -499,6 +518,50 @@ class CoffeeCycleTracker:
             self._samples = [s for s in self._preroll if s[0] >= cutoff]
         _LOGGER.info("Coffee cycle started at %.1f W", self.max_power_w)
         self._async_notify()
+
+    @callback
+    def _seed_features_from_preroll(self, start: datetime) -> None:
+        """Replay recent pre-roll samples into the feature accumulators at start.
+
+        Mirrors the live accumulation (``_accumulate_features`` + the transition/
+        chop logic in ``_evaluate_power``) over the window just before the cycle
+        began, so pre-infusion pump strokes are counted. Bounded at the previous
+        cycle's end so it can't pull in an earlier cycle's tail.
+        """
+        th = self.thresholds
+        cutoff = start - timedelta(seconds=th.preroll_feature_seconds)
+        if self._last_activity_end is not None and self._last_activity_end > cutoff:
+            cutoff = self._last_activity_end
+        samples = [s for s in self._preroll if cutoff <= s[0] <= start]
+        prev: tuple[datetime, float, float | None, float | None] | None = None
+        for now, power, current, voltage in samples:
+            pf = _derive_pf(power, current, voltage)
+            if prev is not None:
+                p_now, p_power, p_i, p_v = prev
+                dt = (now - p_now).total_seconds()
+                if dt > 0:
+                    if p_power < th.low_power_w:
+                        self.low_power_seconds += dt
+                    if self._in_pump_band(p_power, p_i, _derive_pf(p_power, p_i, p_v)):
+                        self.pump_run_s += dt
+                    if p_power > th.high_power_w:
+                        self._cur_high_run_s += dt
+                        self.max_high_run_s = max(self.max_high_run_s, self._cur_high_run_s)
+                    else:
+                        self._cur_high_run_s = 0.0
+            is_high = power > th.transition_high_w
+            if is_high != self._was_high:
+                self.transitions += 1
+                self._was_high = is_high
+            if is_high:
+                if self._gap_after_high and self._gap_had_pump:
+                    self.pump_chops += 1
+                self._gap_after_high = True
+                self._gap_had_pump = False
+            elif self._gap_after_high and self._in_pump_band(power, current, pf):
+                self._gap_had_pump = True
+            self.max_power_w = max(self.max_power_w, power)
+            prev = (now, power, current, voltage)
 
     @callback
     def _schedule_signature(self) -> None:
@@ -636,6 +699,11 @@ class CoffeeCycleTracker:
             self.today_count += 1
             self.total_brews += 1
 
+        # The heater fired this cycle (brew / steam / heat-up; not a pump-only
+        # flush) -> the machine is now hot. Mark/refresh "ready".
+        if self.max_power_w >= self.thresholds.flush_max_power_w:
+            self._mark_heated()
+
         if self.debug_recording and self._samples:
             self._dump_trace(self.last_result)
         self._samples = []
@@ -769,6 +837,37 @@ class CoffeeCycleTracker:
             self._signature_cancel()
             self._signature_cancel = None
 
+    @callback
+    def _mark_heated(self) -> None:
+        """A heater-engaged cycle finished -> the machine is up to temperature.
+
+        Set/refresh "ready" and (re)arm the timer that clears it after
+        ready_timeout_seconds of no further heater activity.
+        """
+        self.last_heater_at = dt_util.utcnow()
+        self.ready = True
+        self._arm_ready_timer(self.thresholds.ready_timeout_seconds)
+
+    @callback
+    def _arm_ready_timer(self, delay: float) -> None:
+        self._cancel_ready_timer()
+        if delay <= 0:
+            self.ready = False
+            return
+        self._ready_cancel = async_call_later(self.hass, delay, self._async_ready_timeout)
+
+    @callback
+    def _async_ready_timeout(self, _now) -> None:
+        self._ready_cancel = None
+        self.ready = False
+        self._async_notify()
+
+    @callback
+    def _cancel_ready_timer(self) -> None:
+        if self._ready_cancel is not None:
+            self._ready_cancel()
+            self._ready_cancel = None
+
     def restore_state(
         self,
         *,
@@ -783,6 +882,7 @@ class CoffeeCycleTracker:
         total_brews: int,
         today: str | None,
         last_result: CycleResult | None,
+        last_heater_at: datetime | None = None,
     ) -> None:
         """Restore tracker state from entity attributes."""
         self.active = active
@@ -801,6 +901,15 @@ class CoffeeCycleTracker:
         # wrongly treated as a cold start.
         if last_result is not None:
             self._last_activity_end = last_result.ended_at
+        # Restore "ready": if the machine was heated recently enough, keep it ready
+        # and re-arm the timer for the remaining time.
+        self.last_heater_at = last_heater_at
+        if last_heater_at is not None:
+            elapsed = (dt_util.utcnow() - last_heater_at).total_seconds()
+            remaining = self.thresholds.ready_timeout_seconds - elapsed
+            if remaining > 0:
+                self.ready = True
+                self._arm_ready_timer(remaining)
 
 
 def _as_float(state: State | None) -> float | None:

@@ -51,6 +51,8 @@ CONF_PUMP_PF_MIN = "pump_pf_min"
 CONF_PUMP_PF_MAX = "pump_pf_max"
 CONF_FLUSH_START_STROKES = "flush_start_strokes"
 CONF_PUMP_WINDOW_SECONDS = "pump_window_seconds"
+CONF_PREROLL_FEATURE_SECONDS = "preroll_feature_seconds"
+CONF_READY_TIMEOUT_SECONDS = "ready_timeout_seconds"
 CONF_RESET_TODAY = "reset_today"
 CONF_RESET_TOTAL = "reset_total"
 CONF_ENTRY_ID = "entry_id"
@@ -96,6 +98,8 @@ DEFAULT_PUMP_PF_MIN = PARAMS["pump_pf_min"]
 DEFAULT_PUMP_PF_MAX = PARAMS["pump_pf_max"]
 DEFAULT_FLUSH_START_STROKES = PARAMS["flush_start_strokes"]
 DEFAULT_PUMP_WINDOW_SECONDS = PARAMS["pump_window_seconds"]
+DEFAULT_PREROLL_FEATURE_SECONDS = PARAMS["preroll_feature_seconds"]
+DEFAULT_READY_TIMEOUT_SECONDS = PARAMS["ready_timeout_seconds"]
 
 ISSUE_POWER_SENSOR_NOT_FOUND = "power_sensor_not_found"
 ISSUE_ENERGY_SENSOR_NOT_FOUND = "energy_sensor_not_found"

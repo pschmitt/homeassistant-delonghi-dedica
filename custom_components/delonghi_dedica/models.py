@@ -81,3 +81,12 @@ class Thresholds:
     # are seen, each within pump_window_seconds of the last.
     flush_start_strokes: int = 3
     pump_window_seconds: float = 4.0
+    # Seed the cycle's features (pump run/chops, transitions, plateau) from this
+    # many seconds of pre-roll before the cycle starts. A brew's pre-infusion pump
+    # often happens before the start is confirmed (and is consumed as the start
+    # trigger), so without this its strongest pump signal would be lost.
+    preroll_feature_seconds: float = 20.0
+    # "Ready" (heated up): the machine is at brewing temperature after any
+    # heater-engaged cycle; it stays ready until this long with no further heater
+    # activity (cooled down / the machine's own auto power-off).
+    ready_timeout_seconds: float = 1800.0

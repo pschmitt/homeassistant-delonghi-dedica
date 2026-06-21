@@ -51,6 +51,8 @@ _FALLBACK: dict[str, float | int] = {
     "pump_pf_max": 0.72,
     "flush_start_strokes": 3,
     "pump_window_seconds": 4.0,
+    "preroll_feature_seconds": 20.0,
+    "ready_timeout_seconds": 1800.0,
     # legacy signature band
     "signature_min_w": 30.0,
     "signature_max_w": 300.0,

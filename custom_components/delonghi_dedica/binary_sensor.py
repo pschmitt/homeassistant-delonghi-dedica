@@ -21,7 +21,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([ActiveBinarySensor(tracker)])
+    async_add_entities([ActiveBinarySensor(tracker), ReadyBinarySensor(tracker)])
 
 
 class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
@@ -64,6 +64,9 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             total_brews=int(attrs.get("total_brews", 0)),
             today=attrs.get("today"),
             last_result=last_result,
+            last_heater_at=dt_util.parse_datetime(attrs["last_heater_at"])
+            if attrs.get("last_heater_at")
+            else None,
         )
 
     @property
@@ -91,10 +94,38 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             "today": self.tracker.today.isoformat(),
             "today_count": self.tracker.today_count,
             "total_brews": self.tracker.total_brews,
+            "last_heater_at": self.tracker.last_heater_at.isoformat() if self.tracker.last_heater_at else None,
         }
         if result is not None:
             attrs.update(_result_attrs(result))
         return attrs
+
+
+class ReadyBinarySensor(CoffeeCycleEntity, BinarySensorEntity):
+    """Whether the machine is heated up (at brewing temperature).
+
+    On after any heater-engaged cycle (heat-up / brew / steam) finishes; off after
+    ``ready_timeout_seconds`` with no further heater activity (the thermoblock
+    cools / the machine auto powers off). Lets a "start coffee" automation skip
+    toggling the power when the machine is already hot.
+    """
+
+    _attr_name = "Ready"
+    _attr_translation_key = "ready"
+    _attr_icon = "mdi:coffee-maker-check"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_ready"
+
+    @property
+    def is_on(self) -> bool:
+        return self.tracker.ready
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        last = self.tracker.last_heater_at
+        return {"last_heater_at": last.isoformat() if last else None}
 
 
 def _result_attrs(result: CycleResult) -> dict:

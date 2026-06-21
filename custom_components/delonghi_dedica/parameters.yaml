@@ -103,6 +103,21 @@ pump_pf_max: 0.72
 # keeps heater ramp transients from counting.
 flush_start_strokes: 3
 pump_window_seconds: 4.0
+# Seed a cycle's features from this many seconds of pre-roll before it starts.
+# A brew's pre-infusion pump fires before the start is confirmed (and is consumed
+# as the pump-stroke start trigger), so a saturated double whose only pump signal
+# is that pre-infusion would otherwise be misread as steam (pump_run/chops counted
+# from 0 at start). Capped at the previous cycle's end so it can't pull in an
+# earlier cycle's tail.
+preroll_feature_seconds: 20.0
+
+# --- "Ready" (heated up) binary sensor ---
+# The machine is at brewing temperature after any heater-engaged cycle (heat-up /
+# brew / steam). binary_sensor.delonghi_dedica_ready turns on then, and turns off
+# after this long with no further heater activity (the thermoblock cools / the
+# Dedica auto powers off). Lets a "start coffee" automation skip toggling power
+# when the machine is already hot. Tune to match the machine's auto-off time.
+ready_timeout_seconds: 1800.0
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0
