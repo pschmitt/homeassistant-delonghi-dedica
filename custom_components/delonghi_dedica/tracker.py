@@ -549,8 +549,15 @@ class CoffeeCycleTracker:
             cutoff = self._last_activity_end
         samples = [s for s in self._preroll if cutoff <= s[0] <= start]
         prev: tuple[datetime, float, float | None, float | None] | None = None
+        first_active: datetime | None = None
         for now, power, current, voltage in samples:
             pf = _derive_pf(power, current, voltage)
+            # The real cycle began at the first non-idle sample in the window (the
+            # pre-infusion pump often precedes the heater start-confirm by several
+            # seconds). Back-date started_at to it so duration reflects the actual
+            # cycle instead of being clipped by the confirm delay.
+            if first_active is None and power >= th.idle_threshold_w:
+                first_active = now
             if prev is not None:
                 p_now, p_power, p_i, p_v = prev
                 dt = (now - p_now).total_seconds()
@@ -577,6 +584,8 @@ class CoffeeCycleTracker:
                 self._gap_had_pump = True
             self.max_power_w = max(self.max_power_w, power)
             prev = (now, power, current, voltage)
+        if first_active is not None and self.started_at is not None and first_active < self.started_at:
+            self.started_at = first_active
 
     @callback
     def _schedule_signature(self) -> None:
