@@ -25,6 +25,7 @@ async def async_setup_entry(
         [
             StateSensor(tracker),
             LastClassificationSensor(tracker),
+            LastBrewTimeSensor(tracker),
             LastDurationSensor(tracker),
             LastEnergySensor(tracker),
             CoffeesTodaySensor(tracker),
@@ -244,6 +245,18 @@ class LastReasonSensor(_CoffeeSensor):
     def native_value(self) -> str | None:
         result = self.tracker.last_result
         return result.reason if result else None
+
+
+class LastBrewTimeSensor(_CoffeeSensor):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:clock-outline"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker, "last_brew_at", "Last brew")
+
+    @property
+    def native_value(self):
+        return self.tracker.last_brew_at
 
 
 # --- coffee grinder (its own device) ---

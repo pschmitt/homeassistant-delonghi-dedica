@@ -140,6 +140,9 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             last_heater_at=dt_util.parse_datetime(attrs["last_heater_at"])
             if attrs.get("last_heater_at")
             else None,
+            last_brew_at=dt_util.parse_datetime(attrs["last_brew_at"])
+            if attrs.get("last_brew_at")
+            else None,
         )
 
     @property
@@ -168,6 +171,7 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             "today_count": self.tracker.today_count,
             "total_brews": self.tracker.total_brews,
             "last_heater_at": self.tracker.last_heater_at.isoformat() if self.tracker.last_heater_at else None,
+            "last_brew_at": self.tracker.last_brew_at.isoformat() if self.tracker.last_brew_at else None,
         }
         if result is not None:
             attrs.update(_result_attrs(result))

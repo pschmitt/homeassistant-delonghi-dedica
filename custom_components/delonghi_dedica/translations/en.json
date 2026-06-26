@@ -110,6 +110,9 @@
       "last_reason": {
         "name": "Last reason"
       },
+      "last_brew_at": {
+        "name": "Last brew"
+      },
       "grinder_last_run": {
         "name": "Last grind"
       },

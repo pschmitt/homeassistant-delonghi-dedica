@@ -112,6 +112,7 @@ class CoffeeCycleTracker:
         self.started_at: datetime | None = None
         self.ended_at: datetime | None = None
         self.last_result: CycleResult | None = None
+        self.last_brew_at: datetime | None = None
         self.today_count = 0
         self.total_brews = 0
         self.today = dt_util.now().date()
@@ -722,6 +723,7 @@ class CoffeeCycleTracker:
             self._roll_today()
             self.today_count += 1
             self.total_brews += 1
+            self.last_brew_at = ended_at
 
         # The heater fired this cycle (brew / steam / heat-up; not a pump-only
         # flush) -> the machine is now hot. Mark/refresh "ready".
@@ -907,6 +909,7 @@ class CoffeeCycleTracker:
         today: str | None,
         last_result: CycleResult | None,
         last_heater_at: datetime | None = None,
+        last_brew_at: datetime | None = None,
     ) -> None:
         """Restore tracker state from entity attributes."""
         self.active = active
@@ -918,6 +921,11 @@ class CoffeeCycleTracker:
         self.max_power_w = max_power_w
         self.today_count = today_count
         self.total_brews = total_brews
+        # Seed from last_result if not persisted yet (first run after upgrade).
+        if last_brew_at is not None:
+            self.last_brew_at = last_brew_at
+        elif last_result is not None and last_result.classification == "brew":
+            self.last_brew_at = last_result.ended_at
         if today:
             self.today = datetime.fromisoformat(today).date()
         self.last_result = last_result
