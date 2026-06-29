@@ -4,22 +4,25 @@
     "step": {
       "user": {
         "title": "Set up De'Longhi Dedica",
-        "description": "Choose the coffee machine power sensor. An energy sensor is optional but recommended for better classification.",
+        "description": "Choose the coffee machine power sensor. An energy sensor is optional but recommended for better classification. A power switch enables the Force preheat button.",
         "data": {
           "power_sensor": "Power sensor",
-          "energy_sensor": "Energy sensor"
+          "energy_sensor": "Energy sensor",
+          "power_switch": "Power switch (plug)"
         }
       },
       "reconfigure": {
         "title": "Reconfigure De'Longhi Dedica",
         "data": {
           "power_sensor": "Power sensor",
-          "energy_sensor": "Energy sensor"
+          "energy_sensor": "Energy sensor",
+          "power_switch": "Power switch (plug)"
         }
       }
     },
     "abort": {
-      "already_configured": "This power sensor is already configured."
+      "already_configured": "This power sensor is already configured.",
+      "reconfigure_successful": "Re-configuration was successful."
     }
   },
   "options": {
@@ -50,6 +53,9 @@
     "button": {
       "reset_today": {
         "name": "Reset today count"
+      },
+      "force_preheat": {
+        "name": "Force preheat"
       }
     },
     "binary_sensor": {

@@ -28,6 +28,7 @@ from .const import (
     CONF_MIN_ENERGY_WH,
     CONF_MIN_SIGNATURE_SECONDS,
     CONF_POWER_SENSOR,
+    CONF_POWER_SWITCH,
     CONF_SIGNATURE_CONFIRM_SECONDS,
     CONF_SIGNATURE_MAX_W,
     CONF_SIGNATURE_MIN_W,
@@ -61,6 +62,9 @@ def _sensor_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             ),
             vol.Optional(CONF_ENERGY_SENSOR, default=d.get(CONF_ENERGY_SENSOR)): EntitySelector(
                 EntitySelectorConfig(domain="sensor")
+            ),
+            vol.Optional(CONF_POWER_SWITCH, default=d.get(CONF_POWER_SWITCH)): EntitySelector(
+                EntitySelectorConfig(domain="switch")
             ),
         }
     )

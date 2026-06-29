@@ -59,6 +59,10 @@ CONF_GRINDER_ENERGY_SENSOR = "grinder_energy_sensor"
 # integration sensors. Overridable via config-entry options.
 DEFAULT_GRINDER_POWER_SENSOR = "sensor.kitchen_coffee_grinder_power"
 DEFAULT_GRINDER_ENERGY_SENSOR = "sensor.kitchen_coffee_grinder_energy"
+CONF_POWER_SWITCH = "power_switch"
+CONF_PREHEAT_DELAY_SECONDS = "preheat_delay_seconds"
+DEFAULT_PREHEAT_DELAY_SECONDS = 5
+
 CONF_RESET_TODAY = "reset_today"
 CONF_RESET_TOTAL = "reset_total"
 CONF_ENTRY_ID = "entry_id"
