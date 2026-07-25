@@ -113,6 +113,13 @@ class CycleEvent(CoffeeCycleEntity, EventEntity):
                     "max_high_run_s": round(result.max_high_run_s, 1),
                     "pump_run_s": round(result.pump_run_s, 1),
                     "pump_chops": result.pump_chops,
+                    # Snapshot the counters here rather than letting automations read
+                    # sensor.delonghi_dedica_coffees_today/total_brews: those sensors
+                    # update via their own listener in the same notify pass, and can
+                    # still be stale by one when this event's state_changed listeners
+                    # (e.g. an automation trigger) run before that sensor write lands.
+                    "today_count": self.tracker.today_count,
+                    "total_brews": self.tracker.total_brews,
                 },
             )
         self.async_write_ha_state()
