@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import unittest
 import importlib.util
 import sys
 import types
+import unittest
 from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "custom_components.delonghi_dedica"
@@ -64,8 +63,8 @@ THRESHOLDS = Thresholds(
     brew_min_pump_chops=2,
 )
 
-WARM = 60.0     # idle seconds before the cycle: machine recently used
-COLD = 7200.0   # long idle: machine cold
+WARM = 60.0  # idle seconds before the cycle: machine recently used
+COLD = 7200.0  # long idle: machine cold
 
 
 class TestProfileClassification(unittest.TestCase):
@@ -77,8 +76,13 @@ class TestProfileClassification(unittest.TestCase):
         # Dedica double: ~22 s solid plateau, few transitions.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=28.0, energy_wh=8.5, max_power_w=1389.0,
-                transitions=2, max_high_run_s=22.0, idle_before_s=WARM,
+                THRESHOLDS,
+                duration_s=28.0,
+                energy_wh=8.5,
+                max_power_w=1389.0,
+                transitions=2,
+                max_high_run_s=22.0,
+                idle_before_s=WARM,
             ),
             ("brew", "warm_brew"),
         )
@@ -87,8 +91,13 @@ class TestProfileClassification(unittest.TestCase):
         # Real single that used to fall through: 4 s plateau, only 3 transitions.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=17.0, energy_wh=2.9, max_power_w=1366.0,
-                transitions=3, max_high_run_s=4.0, idle_before_s=WARM,
+                THRESHOLDS,
+                duration_s=17.0,
+                energy_wh=2.9,
+                max_power_w=1366.0,
+                transitions=3,
+                max_high_run_s=4.0,
+                idle_before_s=WARM,
             ),
             ("brew", "warm_brew"),
         )
@@ -97,8 +106,13 @@ class TestProfileClassification(unittest.TestCase):
         # Real short single (13.7 s) that used to be ignored as too_short.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=13.7, energy_wh=0.95, max_power_w=1369.0,
-                transitions=3, max_high_run_s=2.0, idle_before_s=WARM,
+                THRESHOLDS,
+                duration_s=13.7,
+                energy_wh=0.95,
+                max_power_w=1369.0,
+                transitions=3,
+                max_high_run_s=2.0,
+                idle_before_s=WARM,
             ),
             ("brew", "warm_brew"),
         )
@@ -106,8 +120,13 @@ class TestProfileClassification(unittest.TestCase):
     def test_warm_long_plateau_is_steam(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=200.0, energy_wh=20.0, max_power_w=1380.0,
-                transitions=1, max_high_run_s=40.0, idle_before_s=WARM,
+                THRESHOLDS,
+                duration_s=200.0,
+                energy_wh=20.0,
+                max_power_w=1380.0,
+                transitions=1,
+                max_high_run_s=40.0,
+                idle_before_s=WARM,
             ),
             ("steam", "plateau_too_long"),
         )
@@ -115,8 +134,13 @@ class TestProfileClassification(unittest.TestCase):
     def test_warm_too_short_is_ignored(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=8.0, energy_wh=1.0, max_power_w=1300.0,
-                transitions=2, max_high_run_s=2.0, idle_before_s=WARM,
+                THRESHOLDS,
+                duration_s=8.0,
+                energy_wh=1.0,
+                max_power_w=1300.0,
+                transitions=2,
+                max_high_run_s=2.0,
+                idle_before_s=WARM,
             ),
             ("ignored", "too_short"),
         )
@@ -124,8 +148,13 @@ class TestProfileClassification(unittest.TestCase):
     def test_warm_brew_too_much_energy_is_steam(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=120.0, energy_wh=35.0, max_power_w=1400.0,
-                transitions=10, max_high_run_s=3.0, idle_before_s=WARM,
+                THRESHOLDS,
+                duration_s=120.0,
+                energy_wh=35.0,
+                max_power_w=1400.0,
+                transitions=10,
+                max_high_run_s=3.0,
+                idle_before_s=WARM,
             ),
             ("steam", "energy_too_high"),
         )
@@ -135,8 +164,13 @@ class TestProfileClassification(unittest.TestCase):
     def test_cold_plateau_is_heating_up(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=16.0, energy_wh=5.5, max_power_w=1374.0,
-                transitions=1, max_high_run_s=12.0, idle_before_s=COLD,
+                THRESHOLDS,
+                duration_s=16.0,
+                energy_wh=5.5,
+                max_power_w=1374.0,
+                transitions=1,
+                max_high_run_s=12.0,
+                idle_before_s=COLD,
             ),
             ("heating_up", "sustained_heating"),
         )
@@ -144,8 +178,13 @@ class TestProfileClassification(unittest.TestCase):
     def test_cold_heatup_with_maintenance_tail(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=31.0, energy_wh=7.34, max_power_w=1361.0,
-                transitions=4, max_high_run_s=15.0, idle_before_s=COLD,
+                THRESHOLDS,
+                duration_s=31.0,
+                energy_wh=7.34,
+                max_power_w=1361.0,
+                transitions=4,
+                max_high_run_s=15.0,
+                idle_before_s=COLD,
             ),
             ("heating_up", "sustained_heating"),
         )
@@ -153,8 +192,13 @@ class TestProfileClassification(unittest.TestCase):
     def test_cold_choppy_brew_matches(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=24.0, energy_wh=3.4, max_power_w=1411.0,
-                transitions=9, max_high_run_s=2.0, idle_before_s=COLD,
+                THRESHOLDS,
+                duration_s=24.0,
+                energy_wh=3.4,
+                max_power_w=1411.0,
+                transitions=9,
+                max_high_run_s=2.0,
+                idle_before_s=COLD,
             ),
             ("brew", "matched_profile"),
         )
@@ -165,8 +209,13 @@ class TestProfileClassification(unittest.TestCase):
         # No pump signal available (pump_run_s omitted): can't tell -> legacy label.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
-                transitions=0, max_high_run_s=0.0, idle_before_s=WARM,
+                THRESHOLDS,
+                duration_s=16.0,
+                energy_wh=0.16,
+                max_power_w=52.0,
+                transitions=0,
+                max_high_run_s=0.0,
+                idle_before_s=WARM,
             ),
             ("steam", "no_heater"),
         )
@@ -175,8 +224,14 @@ class TestProfileClassification(unittest.TestCase):
         # Real flush: heater never engages (~50 W), pump pushes water through.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
-                transitions=0, max_high_run_s=0.0, idle_before_s=WARM, pump_run_s=14.0,
+                THRESHOLDS,
+                duration_s=16.0,
+                energy_wh=0.16,
+                max_power_w=52.0,
+                transitions=0,
+                max_high_run_s=0.0,
+                idle_before_s=WARM,
+                pump_run_s=14.0,
             ),
             ("flush", "pump_only"),
         )
@@ -186,8 +241,14 @@ class TestProfileClassification(unittest.TestCase):
         # candidate) -> ignored, not a flush.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=6.0, energy_wh=0.4, max_power_w=290.0,
-                transitions=0, max_high_run_s=0.0, idle_before_s=WARM, pump_run_s=0.0,
+                THRESHOLDS,
+                duration_s=6.0,
+                energy_wh=0.4,
+                max_power_w=290.0,
+                transitions=0,
+                max_high_run_s=0.0,
+                idle_before_s=WARM,
+                pump_run_s=0.0,
             ),
             ("ignored", "no_heater_no_pump"),
         )
@@ -198,8 +259,14 @@ class TestProfileClassification(unittest.TestCase):
         # Double brew: heater + ~8 s of ~42 W pump floor in the heater-off gaps.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=28.0, energy_wh=8.5, max_power_w=1389.0,
-                transitions=2, max_high_run_s=22.0, idle_before_s=WARM, pump_run_s=8.0,
+                THRESHOLDS,
+                duration_s=28.0,
+                energy_wh=8.5,
+                max_power_w=1389.0,
+                transitions=2,
+                max_high_run_s=22.0,
+                idle_before_s=WARM,
+                pump_run_s=8.0,
             ),
             ("brew", "pump_detected"),
         )
@@ -210,9 +277,15 @@ class TestProfileClassification(unittest.TestCase):
         # brew_min_pump_seconds. But it showed 2 mid-cycle chops -> rescued to brew.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=19.0, energy_wh=3.17, max_power_w=1249.0,
-                transitions=3, max_high_run_s=8.0, idle_before_s=WARM,
-                pump_run_s=1.0, pump_chops=2,
+                THRESHOLDS,
+                duration_s=19.0,
+                energy_wh=3.17,
+                max_power_w=1249.0,
+                transitions=3,
+                max_high_run_s=8.0,
+                idle_before_s=WARM,
+                pump_run_s=1.0,
+                pump_chops=2,
             ),
             ("brew", "pump_chopped"),
         )
@@ -224,9 +297,15 @@ class TestProfileClassification(unittest.TestCase):
         # plateau, it is classified heating_up (not false-counted as coffee).
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=26.0, energy_wh=6.0, max_power_w=1231.0,
-                transitions=4, max_high_run_s=12.0, idle_before_s=COLD,
-                pump_run_s=1.0, pump_chops=1,
+                THRESHOLDS,
+                duration_s=26.0,
+                energy_wh=6.0,
+                max_power_w=1231.0,
+                transitions=4,
+                max_high_run_s=12.0,
+                idle_before_s=COLD,
+                pump_run_s=1.0,
+                pump_chops=1,
             ),
             ("heating_up", "sustained_heating"),
         )
@@ -236,8 +315,14 @@ class TestProfileClassification(unittest.TestCase):
         # (heater-only, gaps at true zero) -> correctly steam now.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=60.0, energy_wh=20.0, max_power_w=1389.0,
-                transitions=2, max_high_run_s=16.0, idle_before_s=WARM, pump_run_s=0.0,
+                THRESHOLDS,
+                duration_s=60.0,
+                energy_wh=20.0,
+                max_power_w=1389.0,
+                transitions=2,
+                max_high_run_s=16.0,
+                idle_before_s=WARM,
+                pump_run_s=0.0,
             ),
             ("steam", "no_pump"),
         )
@@ -246,8 +331,14 @@ class TestProfileClassification(unittest.TestCase):
         # Cold warm-up: heater plateau, no pump -> its own heating_up state.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=16.0, energy_wh=5.5, max_power_w=1374.0,
-                transitions=1, max_high_run_s=12.0, idle_before_s=COLD, pump_run_s=0.0,
+                THRESHOLDS,
+                duration_s=16.0,
+                energy_wh=5.5,
+                max_power_w=1374.0,
+                transitions=1,
+                max_high_run_s=12.0,
+                idle_before_s=COLD,
+                pump_run_s=0.0,
             ),
             ("heating_up", "sustained_heating"),
         )
@@ -258,8 +349,14 @@ class TestProfileClassification(unittest.TestCase):
         # Still a warm-up, not steam — cold + no pump => heating_up.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=16.0, energy_wh=2.0, max_power_w=1300.0,
-                transitions=9, max_high_run_s=4.0, idle_before_s=COLD, pump_run_s=0.0,
+                THRESHOLDS,
+                duration_s=16.0,
+                energy_wh=2.0,
+                max_power_w=1300.0,
+                transitions=9,
+                max_high_run_s=4.0,
+                idle_before_s=COLD,
+                pump_run_s=0.0,
             ),
             ("heating_up", "cold_no_pump"),
         )
@@ -268,8 +365,14 @@ class TestProfileClassification(unittest.TestCase):
         # Long water dispense: pump ran but beyond brew bounds.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=200.0, energy_wh=12.0, max_power_w=1380.0,
-                transitions=4, max_high_run_s=3.0, idle_before_s=WARM, pump_run_s=30.0,
+                THRESHOLDS,
+                duration_s=200.0,
+                energy_wh=12.0,
+                max_power_w=1380.0,
+                transitions=4,
+                max_high_run_s=3.0,
+                idle_before_s=WARM,
+                pump_run_s=30.0,
             ),
             ("steam", "long_dispense"),
         )
@@ -277,8 +380,14 @@ class TestProfileClassification(unittest.TestCase):
     def test_pump_but_too_short_is_ignored(self) -> None:
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=6.0, energy_wh=0.5, max_power_w=1300.0,
-                transitions=2, max_high_run_s=1.0, idle_before_s=WARM, pump_run_s=3.0,
+                THRESHOLDS,
+                duration_s=6.0,
+                energy_wh=0.5,
+                max_power_w=1300.0,
+                transitions=2,
+                max_high_run_s=1.0,
+                idle_before_s=WARM,
+                pump_run_s=3.0,
             ),
             ("ignored", "too_short"),
         )
@@ -290,9 +399,15 @@ class TestProfileClassification(unittest.TestCase):
         # genuine pump chops (high -> ~42 W -> high) mid-cycle -> still a brew.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=22.0, energy_wh=5.0, max_power_w=1280.0,
-                transitions=3, max_high_run_s=13.0, idle_before_s=WARM,
-                pump_run_s=0.9, pump_chops=2,
+                THRESHOLDS,
+                duration_s=22.0,
+                energy_wh=5.0,
+                max_power_w=1280.0,
+                transitions=3,
+                max_high_run_s=13.0,
+                idle_before_s=WARM,
+                pump_run_s=0.9,
+                pump_chops=2,
             ),
             ("brew", "pump_chopped"),
         )
@@ -303,9 +418,15 @@ class TestProfileClassification(unittest.TestCase):
         # so even a sub-threshold pump_run_s must stay steam, not flip to brew.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=60.0, energy_wh=20.0, max_power_w=1389.0,
-                transitions=2, max_high_run_s=16.0, idle_before_s=WARM,
-                pump_run_s=0.8, pump_chops=0,
+                THRESHOLDS,
+                duration_s=60.0,
+                energy_wh=20.0,
+                max_power_w=1389.0,
+                transitions=2,
+                max_high_run_s=16.0,
+                idle_before_s=WARM,
+                pump_run_s=0.8,
+                pump_chops=0,
             ),
             ("steam", "no_pump"),
         )
@@ -314,9 +435,15 @@ class TestProfileClassification(unittest.TestCase):
         # Clear brew: plenty of pump seconds, chops not needed -> pump_detected.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=28.0, energy_wh=8.5, max_power_w=1389.0,
-                transitions=2, max_high_run_s=22.0, idle_before_s=WARM,
-                pump_run_s=8.0, pump_chops=0,
+                THRESHOLDS,
+                duration_s=28.0,
+                energy_wh=8.5,
+                max_power_w=1389.0,
+                transitions=2,
+                max_high_run_s=22.0,
+                idle_before_s=WARM,
+                pump_run_s=8.0,
+                pump_chops=0,
             ),
             ("brew", "pump_detected"),
         )
@@ -326,8 +453,14 @@ class TestProfileClassification(unittest.TestCase):
         # the brew pump logic, so lots of pump seconds still reads flush, not brew.
         self.assertEqual(
             classify_cycle(
-                THRESHOLDS, duration_s=16.0, energy_wh=0.16, max_power_w=52.0,
-                transitions=0, max_high_run_s=0.0, idle_before_s=WARM, pump_run_s=12.0,
+                THRESHOLDS,
+                duration_s=16.0,
+                energy_wh=0.16,
+                max_power_w=52.0,
+                transitions=0,
+                max_high_run_s=0.0,
+                idle_before_s=WARM,
+                pump_run_s=12.0,
             ),
             ("flush", "pump_only"),
         )

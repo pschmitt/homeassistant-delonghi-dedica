@@ -93,7 +93,9 @@ def _restore_grind(attrs: dict) -> GrindResult | None:
         started_at=started,
         ended_at=ended,
         duration_s=float(attrs.get("last_duration_s", 0.0)),
-        energy_wh=float(attrs["last_energy_wh"]) if attrs.get("last_energy_wh") is not None else None,
+        energy_wh=float(attrs["last_energy_wh"])
+        if attrs.get("last_energy_wh") is not None
+        else None,
     )
 
 
@@ -125,8 +127,12 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
         last_result = _restore_result(attrs)
         self.tracker.restore_state(
             active=last_state.state == "on",
-            started_at=dt_util.parse_datetime(attrs["started_at"]) if attrs.get("started_at") else None,
-            start_energy_kwh=float(attrs["start_energy_kwh"]) if attrs.get("start_energy_kwh") is not None else None,
+            started_at=dt_util.parse_datetime(attrs["started_at"])
+            if attrs.get("started_at")
+            else None,
+            start_energy_kwh=float(attrs["start_energy_kwh"])
+            if attrs.get("start_energy_kwh") is not None
+            else None,
             signature_seen=bool(attrs.get("signature_seen", False)),
             max_power_w=float(attrs.get("max_power_w", 0.0)),
             signature_seconds=float(attrs.get("signature_seconds", 0.0)),
@@ -166,12 +172,18 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
             "pump_chops": self.tracker.pump_chops,
             "brew_confirmed": self.tracker.brew_confirmed,
             "in_cooldown": self.tracker.in_cooldown,
-            "cooldown_until": self.tracker.cooldown_until.isoformat() if self.tracker.cooldown_until else None,
+            "cooldown_until": self.tracker.cooldown_until.isoformat()
+            if self.tracker.cooldown_until
+            else None,
             "today": self.tracker.today.isoformat(),
             "today_count": self.tracker.today_count,
             "total_brews": self.tracker.total_brews,
-            "last_heater_at": self.tracker.last_heater_at.isoformat() if self.tracker.last_heater_at else None,
-            "last_brew_at": self.tracker.last_brew_at.isoformat() if self.tracker.last_brew_at else None,
+            "last_heater_at": self.tracker.last_heater_at.isoformat()
+            if self.tracker.last_heater_at
+            else None,
+            "last_brew_at": self.tracker.last_brew_at.isoformat()
+            if self.tracker.last_brew_at
+            else None,
         }
         if result is not None:
             attrs.update(_result_attrs(result))
@@ -243,7 +255,9 @@ def _restore_result(attrs: dict) -> CycleResult | None:
         started_at=started,
         ended_at=ended,
         duration_s=float(attrs.get("last_duration_s", 0.0)),
-        energy_wh=float(attrs["last_energy_wh"]) if attrs.get("last_energy_wh") is not None else None,
+        energy_wh=float(attrs["last_energy_wh"])
+        if attrs.get("last_energy_wh") is not None
+        else None,
         max_power_w=float(attrs.get("last_max_power_w", 0.0)),
         transitions=int(attrs.get("last_transitions", 0)),
         max_high_run_s=float(attrs.get("last_max_high_run_s", 0.0)),

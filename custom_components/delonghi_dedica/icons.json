@@ -1,26 +1,51 @@
 {
-  "integration": "mdi:coffee-maker",
   "entity": {
     "binary_sensor": {
-      "active": "mdi:coffee-maker"
+      "active": {
+        "default": "mdi:coffee-maker"
+      }
     },
     "event": {
-      "cycle": "mdi:coffee-maker"
+      "cycle": {
+        "default": "mdi:coffee-maker"
+      }
     },
     "sensor": {
-      "state": "mdi:coffee-maker-check",
-      "last_classification": "mdi:tag-outline",
-      "last_duration": "mdi:timer-outline",
-      "last_energy": "mdi:lightning-bolt-outline",
-      "coffees_today": "mdi:coffee-to-go",
-      "total_brews": "mdi:counter",
-      "last_max_power": "mdi:flash",
-      "last_transitions": "mdi:sine-wave",
-      "last_high_run": "mdi:chart-bell-curve-cumulative",
-      "last_reason": "mdi:information-outline"
+      "state": {
+        "default": "mdi:coffee-maker-check"
+      },
+      "last_classification": {
+        "default": "mdi:tag-outline"
+      },
+      "last_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "last_energy": {
+        "default": "mdi:lightning-bolt-outline"
+      },
+      "coffees_today": {
+        "default": "mdi:coffee-to-go"
+      },
+      "total_brews": {
+        "default": "mdi:counter"
+      },
+      "last_max_power": {
+        "default": "mdi:flash"
+      },
+      "last_transitions": {
+        "default": "mdi:sine-wave"
+      },
+      "last_high_run": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
+      "last_reason": {
+        "default": "mdi:information-outline"
+      }
     },
     "switch": {
-      "debug_recording": "mdi:record-rec"
+      "debug_recording": {
+        "default": "mdi:record-rec"
+      }
     }
   }
 }

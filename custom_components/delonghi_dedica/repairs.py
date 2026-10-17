@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import voluptuous as vol
-
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
@@ -41,12 +40,12 @@ def _repair_schema(defaults: dict) -> vol.Schema:
     """Return sensor replacement schema for repairs."""
     return vol.Schema(
         {
-            vol.Required(CONF_POWER_SENSOR, default=defaults.get(CONF_POWER_SENSOR)): EntitySelector(
-                EntitySelectorConfig(domain="sensor")
-            ),
-            vol.Optional(CONF_ENERGY_SENSOR, default=defaults.get(CONF_ENERGY_SENSOR)): EntitySelector(
-                EntitySelectorConfig(domain="sensor")
-            ),
+            vol.Required(
+                CONF_POWER_SENSOR, default=defaults.get(CONF_POWER_SENSOR)
+            ): EntitySelector(EntitySelectorConfig(domain="sensor")),
+            vol.Optional(
+                CONF_ENERGY_SENSOR, default=defaults.get(CONF_ENERGY_SENSOR)
+            ): EntitySelector(EntitySelectorConfig(domain="sensor")),
         }
     )
 

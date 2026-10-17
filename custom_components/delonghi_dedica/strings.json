@@ -139,26 +139,39 @@
   "issues": {
     "power_sensor_not_found": {
       "title": "De'Longhi Dedica power sensor is missing",
-      "description": "The configured power sensor `{power_sensor}` no longer exists. Reconfigure De'Longhi Dedica and choose the current coffee machine power sensor."
-    },
-    "energy_sensor_not_found": {
-      "title": "De'Longhi Dedica energy sensor is missing",
-      "description": "The configured energy sensor `{energy_sensor}` no longer exists. Reconfigure De'Longhi Dedica or clear the energy sensor field."
-    }
-  },
-  "repairs": {
-    "step": {
-      "reconfigure": {
-        "title": "Repair De'Longhi Dedica sensors",
-        "description": "Choose the current power sensor and, optionally, the matching energy sensor.",
-        "data": {
-          "power_sensor": "Power sensor",
-          "energy_sensor": "Energy sensor"
+      "fix_flow": {
+        "step": {
+          "reconfigure": {
+            "title": "Repair De'Longhi Dedica sensors",
+            "description": "The configured power sensor `{power_sensor}` no longer exists. Choose the current power sensor and, optionally, the matching energy sensor.",
+            "data": {
+              "power_sensor": "Power sensor",
+              "energy_sensor": "Energy sensor"
+            }
+          }
+        },
+        "abort": {
+          "entry_not_found": "The De'Longhi Dedica config entry no longer exists."
         }
       }
     },
-    "abort": {
-      "entry_not_found": "The De'Longhi Dedica config entry no longer exists."
+    "energy_sensor_not_found": {
+      "title": "De'Longhi Dedica energy sensor is missing",
+      "fix_flow": {
+        "step": {
+          "reconfigure": {
+            "title": "Repair De'Longhi Dedica sensors",
+            "description": "The configured energy sensor `{energy_sensor}` no longer exists. Choose the current power sensor and, optionally, the matching energy sensor.",
+            "data": {
+              "power_sensor": "Power sensor",
+              "energy_sensor": "Energy sensor"
+            }
+          }
+        },
+        "abort": {
+          "entry_not_found": "The De'Longhi Dedica config entry no longer exists."
+        }
+      }
     }
   }
 }

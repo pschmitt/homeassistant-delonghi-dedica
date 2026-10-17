@@ -80,10 +80,7 @@ def classify_cycle(
             # a cold heater-only cycle is always heating up — whether it's a smooth
             # plateau or the choppy bang-bang of a cold thermoblock. WARM + no pump
             # is steam / hot water.
-            cold = (
-                idle_before_s is None
-                or idle_before_s >= thresholds.warm_window_seconds
-            )
+            cold = idle_before_s is None or idle_before_s >= thresholds.warm_window_seconds
             if cold:
                 reason = (
                     "sustained_heating"

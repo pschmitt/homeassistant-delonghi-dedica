@@ -11,7 +11,7 @@ from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, State, callback
-from homeassistant.helpers.event import async_track_state_change_event, async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -22,6 +22,7 @@ from .const import (
     CONF_COOLDOWN_SECONDS,
     CONF_ENERGY_SENSOR,
     CONF_FLUSH_MAX_POWER_W,
+    CONF_FLUSH_START_STROKES,
     CONF_HIGH_POWER_W,
     CONF_IDLE_CONFIRM_SECONDS,
     CONF_IDLE_THRESHOLD_W,
@@ -33,10 +34,9 @@ from .const import (
     CONF_MIN_ENERGY_WH,
     CONF_MIN_SIGNATURE_SECONDS,
     CONF_POWER_SENSOR,
+    CONF_PREROLL_FEATURE_SECONDS,
     CONF_PUMP_FLOOR_MAX_W,
     CONF_PUMP_FLOOR_MIN_W,
-    CONF_FLUSH_START_STROKES,
-    CONF_PREROLL_FEATURE_SECONDS,
     CONF_PUMP_I_MAX,
     CONF_PUMP_I_MIN,
     CONF_PUMP_PF_MAX,
@@ -57,6 +57,7 @@ from .const import (
     DEFAULT_BREW_MIN_TRANSITIONS,
     DEFAULT_COOLDOWN_SECONDS,
     DEFAULT_FLUSH_MAX_POWER_W,
+    DEFAULT_FLUSH_START_STROKES,
     DEFAULT_HIGH_POWER_W,
     DEFAULT_IDLE_CONFIRM_SECONDS,
     DEFAULT_IDLE_THRESHOLD_W,
@@ -67,10 +68,9 @@ from .const import (
     DEFAULT_MIN_DURATION_SECONDS,
     DEFAULT_MIN_ENERGY_WH,
     DEFAULT_MIN_SIGNATURE_SECONDS,
+    DEFAULT_PREROLL_FEATURE_SECONDS,
     DEFAULT_PUMP_FLOOR_MAX_W,
     DEFAULT_PUMP_FLOOR_MIN_W,
-    DEFAULT_FLUSH_START_STROKES,
-    DEFAULT_PREROLL_FEATURE_SECONDS,
     DEFAULT_PUMP_I_MAX,
     DEFAULT_PUMP_I_MIN,
     DEFAULT_PUMP_PF_MAX,
@@ -190,38 +190,66 @@ class CoffeeCycleTracker:
         return Thresholds(
             start_threshold_w=float(opt.get(CONF_START_THRESHOLD_W, DEFAULT_START_THRESHOLD_W)),
             idle_threshold_w=float(opt.get(CONF_IDLE_THRESHOLD_W, DEFAULT_IDLE_THRESHOLD_W)),
-            start_confirm_seconds=float(opt.get(CONF_START_CONFIRM_SECONDS, DEFAULT_START_CONFIRM_SECONDS)),
-            idle_confirm_seconds=float(opt.get(CONF_IDLE_CONFIRM_SECONDS, DEFAULT_IDLE_CONFIRM_SECONDS)),
+            start_confirm_seconds=float(
+                opt.get(CONF_START_CONFIRM_SECONDS, DEFAULT_START_CONFIRM_SECONDS)
+            ),
+            idle_confirm_seconds=float(
+                opt.get(CONF_IDLE_CONFIRM_SECONDS, DEFAULT_IDLE_CONFIRM_SECONDS)
+            ),
             cooldown_seconds=float(opt.get(CONF_COOLDOWN_SECONDS, DEFAULT_COOLDOWN_SECONDS)),
-            min_duration_seconds=float(opt.get(CONF_MIN_DURATION_SECONDS, DEFAULT_MIN_DURATION_SECONDS)),
-            max_duration_seconds=float(opt.get(CONF_MAX_DURATION_SECONDS, DEFAULT_MAX_DURATION_SECONDS)),
+            min_duration_seconds=float(
+                opt.get(CONF_MIN_DURATION_SECONDS, DEFAULT_MIN_DURATION_SECONDS)
+            ),
+            max_duration_seconds=float(
+                opt.get(CONF_MAX_DURATION_SECONDS, DEFAULT_MAX_DURATION_SECONDS)
+            ),
             min_energy_wh=float(opt.get(CONF_MIN_ENERGY_WH, DEFAULT_MIN_ENERGY_WH)),
             max_energy_wh=float(opt.get(CONF_MAX_ENERGY_WH, DEFAULT_MAX_ENERGY_WH)),
             signature_min_w=float(opt.get(CONF_SIGNATURE_MIN_W, DEFAULT_SIGNATURE_MIN_W)),
             signature_max_w=float(opt.get(CONF_SIGNATURE_MAX_W, DEFAULT_SIGNATURE_MAX_W)),
-            signature_confirm_seconds=float(opt.get(CONF_SIGNATURE_CONFIRM_SECONDS, DEFAULT_SIGNATURE_CONFIRM_SECONDS)),
-            min_signature_seconds=float(opt.get(CONF_MIN_SIGNATURE_SECONDS, DEFAULT_MIN_SIGNATURE_SECONDS)),
-            max_signature_start_seconds=float(opt.get(CONF_MAX_SIGNATURE_START_SECONDS, DEFAULT_MAX_SIGNATURE_START_SECONDS)),
+            signature_confirm_seconds=float(
+                opt.get(CONF_SIGNATURE_CONFIRM_SECONDS, DEFAULT_SIGNATURE_CONFIRM_SECONDS)
+            ),
+            min_signature_seconds=float(
+                opt.get(CONF_MIN_SIGNATURE_SECONDS, DEFAULT_MIN_SIGNATURE_SECONDS)
+            ),
+            max_signature_start_seconds=float(
+                opt.get(CONF_MAX_SIGNATURE_START_SECONDS, DEFAULT_MAX_SIGNATURE_START_SECONDS)
+            ),
             flush_max_power_w=float(opt.get(CONF_FLUSH_MAX_POWER_W, DEFAULT_FLUSH_MAX_POWER_W)),
             high_power_w=float(opt.get(CONF_HIGH_POWER_W, DEFAULT_HIGH_POWER_W)),
             transition_high_w=float(opt.get(CONF_TRANSITION_HIGH_W, DEFAULT_TRANSITION_HIGH_W)),
             low_power_w=float(opt.get(CONF_LOW_POWER_W, DEFAULT_LOW_POWER_W)),
-            sustained_heat_run_seconds=float(opt.get(CONF_SUSTAINED_HEAT_RUN_SECONDS, DEFAULT_SUSTAINED_HEAT_RUN_SECONDS)),
-            brew_min_transitions=int(opt.get(CONF_BREW_MIN_TRANSITIONS, DEFAULT_BREW_MIN_TRANSITIONS)),
+            sustained_heat_run_seconds=float(
+                opt.get(CONF_SUSTAINED_HEAT_RUN_SECONDS, DEFAULT_SUSTAINED_HEAT_RUN_SECONDS)
+            ),
+            brew_min_transitions=int(
+                opt.get(CONF_BREW_MIN_TRANSITIONS, DEFAULT_BREW_MIN_TRANSITIONS)
+            ),
             brew_min_peak_w=float(opt.get(CONF_BREW_MIN_PEAK_W, DEFAULT_BREW_MIN_PEAK_W)),
-            warm_window_seconds=float(opt.get(CONF_WARM_WINDOW_SECONDS, DEFAULT_WARM_WINDOW_SECONDS)),
+            warm_window_seconds=float(
+                opt.get(CONF_WARM_WINDOW_SECONDS, DEFAULT_WARM_WINDOW_SECONDS)
+            ),
             pump_floor_min_w=float(opt.get(CONF_PUMP_FLOOR_MIN_W, DEFAULT_PUMP_FLOOR_MIN_W)),
             pump_floor_max_w=float(opt.get(CONF_PUMP_FLOOR_MAX_W, DEFAULT_PUMP_FLOOR_MAX_W)),
-            brew_min_pump_seconds=float(opt.get(CONF_BREW_MIN_PUMP_SECONDS, DEFAULT_BREW_MIN_PUMP_SECONDS)),
+            brew_min_pump_seconds=float(
+                opt.get(CONF_BREW_MIN_PUMP_SECONDS, DEFAULT_BREW_MIN_PUMP_SECONDS)
+            ),
             brew_min_pump_chops=int(opt.get(CONF_BREW_MIN_PUMP_CHOPS, DEFAULT_BREW_MIN_PUMP_CHOPS)),
             pump_i_min=float(opt.get(CONF_PUMP_I_MIN, DEFAULT_PUMP_I_MIN)),
             pump_i_max=float(opt.get(CONF_PUMP_I_MAX, DEFAULT_PUMP_I_MAX)),
             pump_pf_min=float(opt.get(CONF_PUMP_PF_MIN, DEFAULT_PUMP_PF_MIN)),
             pump_pf_max=float(opt.get(CONF_PUMP_PF_MAX, DEFAULT_PUMP_PF_MAX)),
             flush_start_strokes=int(opt.get(CONF_FLUSH_START_STROKES, DEFAULT_FLUSH_START_STROKES)),
-            pump_window_seconds=float(opt.get(CONF_PUMP_WINDOW_SECONDS, DEFAULT_PUMP_WINDOW_SECONDS)),
-            preroll_feature_seconds=float(opt.get(CONF_PREROLL_FEATURE_SECONDS, DEFAULT_PREROLL_FEATURE_SECONDS)),
-            ready_timeout_seconds=float(opt.get(CONF_READY_TIMEOUT_SECONDS, DEFAULT_READY_TIMEOUT_SECONDS)),
+            pump_window_seconds=float(
+                opt.get(CONF_PUMP_WINDOW_SECONDS, DEFAULT_PUMP_WINDOW_SECONDS)
+            ),
+            preroll_feature_seconds=float(
+                opt.get(CONF_PREROLL_FEATURE_SECONDS, DEFAULT_PREROLL_FEATURE_SECONDS)
+            ),
+            ready_timeout_seconds=float(
+                opt.get(CONF_READY_TIMEOUT_SECONDS, DEFAULT_READY_TIMEOUT_SECONDS)
+            ),
         )
 
     @property
@@ -410,7 +438,9 @@ class CoffeeCycleTracker:
                     self.pump_chops += 1
                 self._gap_after_high = True
                 self._gap_had_pump = False
-            elif self._gap_after_high and self._in_pump_band(power, self.current_i, self.current_pf):
+            elif self._gap_after_high and self._in_pump_band(
+                power, self.current_i, self.current_pf
+            ):
                 self._gap_had_pump = True
 
             if th.signature_min_w <= power <= th.signature_max_w:
@@ -585,7 +615,11 @@ class CoffeeCycleTracker:
                 self._gap_had_pump = True
             self.max_power_w = max(self.max_power_w, power)
             prev = (now, power, current, voltage)
-        if first_active is not None and self.started_at is not None and first_active < self.started_at:
+        if (
+            first_active is not None
+            and self.started_at is not None
+            and first_active < self.started_at
+        ):
             self.started_at = first_active
 
     @callback
@@ -746,7 +780,9 @@ class CoffeeCycleTracker:
         # If a legitimate back-to-back brew starts during cooldown and remains
         # high through cooldown expiry, start it explicitly; state triggers do
         # not re-fire while already above threshold.
-        async_call_later(self.hass, self.thresholds.cooldown_seconds, self._async_recheck_after_cooldown)
+        async_call_later(
+            self.hass, self.thresholds.cooldown_seconds, self._async_recheck_after_cooldown
+        )
 
     @callback
     def _async_recheck_after_cooldown(self, _now) -> None:

@@ -162,7 +162,9 @@ class GrinderTracker:
     def _schedule_start(self) -> None:
         if self._start_cancel is not None:
             return
-        self._start_cancel = async_call_later(self.hass, self._start_confirm_s, self._async_confirm_start)
+        self._start_cancel = async_call_later(
+            self.hass, self._start_confirm_s, self._async_confirm_start
+        )
 
     @callback
     def _async_confirm_start(self, _now) -> None:
@@ -183,7 +185,9 @@ class GrinderTracker:
     def _schedule_stop(self) -> None:
         if self._stop_cancel is not None:
             return
-        self._stop_cancel = async_call_later(self.hass, self._idle_confirm_s, self._async_confirm_stop)
+        self._stop_cancel = async_call_later(
+            self.hass, self._idle_confirm_s, self._async_confirm_stop
+        )
 
     @callback
     def _async_confirm_stop(self, _now) -> None:

@@ -37,7 +37,9 @@ async def async_get_config_entry_diagnostics(
             "signature_started_after_s": tracker.signature_started_after_s,
             "max_power_w": tracker.max_power_w,
             "in_cooldown": tracker.in_cooldown,
-            "cooldown_until": tracker.cooldown_until.isoformat() if tracker.cooldown_until else None,
+            "cooldown_until": tracker.cooldown_until.isoformat()
+            if tracker.cooldown_until
+            else None,
             "today_count": tracker.today_count,
             "total_brews": tracker.total_brews,
             "last_result": None

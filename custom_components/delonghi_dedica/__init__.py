@@ -5,15 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 
 from .const import (
-    CONF_ENTRY_ID,
     CONF_ENERGY_SENSOR,
+    CONF_ENTRY_ID,
     CONF_POWER_SENSOR,
     CONF_RESET_TODAY,
     CONF_RESET_TOTAL,
@@ -30,6 +29,7 @@ from .tracker import CoffeeCycleTracker
 def _grinder_key(entry: ConfigEntry) -> str:
     return f"{entry.entry_id}_grinder"
 
+
 SERVICE_RESET_COUNTERS_SCHEMA = vol.Schema(
     {
         vol.Optional(CONF_ENTRY_ID): cv.string,
@@ -37,6 +37,9 @@ SERVICE_RESET_COUNTERS_SCHEMA = vol.Schema(
         vol.Optional(CONF_RESET_TOTAL, default=False): cv.boolean,
     }
 )
+
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
@@ -74,7 +77,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await grinder.async_start()
     _async_check_sensors(hass, entry)
 
-    entry.async_on_unload(entry.add_update_listener(lambda _hass, _entry: _entry.async_schedule_reload()))
+    entry.async_on_unload(
+        entry.add_update_listener(lambda _hass, _entry: _entry.async_schedule_reload())
+    )
     return True
 
 
@@ -116,7 +121,9 @@ def _async_check_sensors(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
 
 
-def _check_sensor(hass: HomeAssistant, entry: ConfigEntry, entity_id: str, issue_key: str, placeholder_key: str) -> None:
+def _check_sensor(
+    hass: HomeAssistant, entry: ConfigEntry, entity_id: str, issue_key: str, placeholder_key: str
+) -> None:
     issue_id = f"{entry.entry_id}_{issue_key}"
     if hass.states.get(entity_id) is None:
         ir.async_create_issue(

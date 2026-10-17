@@ -107,7 +107,9 @@ class CycleEvent(CoffeeCycleEntity, EventEntity):
                     "classification": result.classification,
                     "reason": result.reason,
                     "duration_s": round(result.duration_s, 1),
-                    "energy_wh": round(result.energy_wh, 3) if result.energy_wh is not None else None,
+                    "energy_wh": round(result.energy_wh, 3)
+                    if result.energy_wh is not None
+                    else None,
                     "max_power_w": round(result.max_power_w),
                     "transitions": result.transitions,
                     "max_high_run_s": round(result.max_high_run_s, 1),
