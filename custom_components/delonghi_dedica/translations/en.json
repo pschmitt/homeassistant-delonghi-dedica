@@ -59,6 +59,12 @@
       },
       "tank_refilled": {
         "name": "Tank refilled"
+      },
+      "descaling_completed": {
+        "name": "Descaling completed"
+      },
+      "descale_warning_seen": {
+        "name": "Descale warning seen"
       }
     },
     "binary_sensor": {
@@ -151,6 +157,24 @@
       },
       "last_water": {
         "name": "Last estimated water use"
+      },
+      "last_descaled": {
+        "name": "Last descaled"
+      },
+      "brews_since_descaling": {
+        "name": "Brews since descaling"
+      },
+      "water_since_descaling": {
+        "name": "Estimated water since descaling"
+      },
+      "pump_since_descaling": {
+        "name": "Observed pump time since descaling"
+      },
+      "brews_until_descaling": {
+        "name": "Estimated brews until descale warning"
+      },
+      "next_descaling": {
+        "name": "Estimated next descale warning"
       }
     }
   },

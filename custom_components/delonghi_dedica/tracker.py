@@ -86,6 +86,7 @@ from .const import (
     DEFAULT_TRANSITION_HIGH_W,
     DEFAULT_WARM_WINDOW_SECONDS,
 )
+from .maintenance import DescalingHistory
 from .models import CycleResult, Thresholds
 from .parameters import PARAMS
 from .profile import classify_cycle
@@ -114,6 +115,7 @@ class CoffeeCycleTracker:
         self.ended_at: datetime | None = None
         self.last_result: CycleResult | None = None
         self.last_brew_at: datetime | None = None
+        self.maintenance = DescalingHistory()
         self.water_used_ml = 0.0
         self.water_since_refill_ml = 0.0
         self.last_water_ml: float | None = None
@@ -221,6 +223,8 @@ class CoffeeCycleTracker:
             and self._in_pump_band(self.current_power_w, self.current_i, self.current_pf)
         ):
             return
+        if self.maintenance.last_descaled_at is not None and not self.descaling_recording:
+            self.maintenance.pump_seconds += dt
         self._pump_intervals.append((now, dt))
         intervals = list(self._pump_intervals)
         bursts = 1 + sum(
@@ -396,6 +400,22 @@ class CoffeeCycleTracker:
 
     async def async_start(self) -> None:
         """Start watching the configured power sensor."""
+        if self.maintenance.last_descaled_at is None:
+            seed = await self.hass.async_add_executor_job(
+                _load_maintenance_seed,
+                Path(self.hass.config.path("delonghi_dedica_maintenance_baselines.json")),
+                self.config_entry.entry_id,
+            )
+            if seed:
+                self.maintenance.last_descaled_at = seed["last_descaled_at"]
+                self.maintenance.water_source = seed.get("water_source", "unknown")
+                self.maintenance.hardness_setting = seed.get("hardness_setting", "unknown")
+                self.maintenance.brews = max(0, self.total_brews - seed["total_brews_baseline"])
+                self.maintenance.water_ml = max(
+                    0.0, self.water_used_ml - seed["water_used_baseline_ml"]
+                )
+                self.maintenance.pump_tracking_started_at = dt_util.utcnow().isoformat()
+                self._async_notify()
         power_sensor = self.config_entry.data[CONF_POWER_SENSOR]
         energy_sensor = self.config_entry.data.get(CONF_ENERGY_SENSOR)
         entities = [power_sensor]
@@ -847,6 +867,9 @@ class CoffeeCycleTracker:
             self.last_water_ml = dispense_s * PARAMS[rate]
         else:
             self.last_water_ml = 0.0
+        if self.maintenance.last_descaled_at is not None and not self.descaling_recording:
+            self.maintenance.brews += int(classification == "brew")
+            self.maintenance.water_ml += self.last_water_ml
         self.water_used_ml += self.last_water_ml
         self.water_since_refill_ml += self.last_water_ml
 
@@ -1152,3 +1175,20 @@ def _write_json(path: Path, data: dict) -> None:
             stale.unlink()
         except OSError:  # pragma: no cover - best effort
             pass
+
+
+def _load_maintenance_seed(path: Path, entry_id: str) -> dict:
+    """Optional one-time baseline captured before installing maintenance tracking."""
+    if not path.exists():
+        return {}
+    try:
+        seed = json.loads(path.read_text(encoding="utf-8")).get(entry_id, {})
+        started = datetime.fromisoformat(seed["last_descaled_at"])
+        if started.tzinfo is None:
+            raise ValueError("maintenance baseline needs a timezone")
+        if float(seed["water_used_baseline_ml"]) < 0 or int(seed["total_brews_baseline"]) < 0:
+            raise ValueError("negative baseline")
+        return seed
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        _LOGGER.warning("Invalid DeLonghi maintenance baseline; ignoring it")
+        return {}

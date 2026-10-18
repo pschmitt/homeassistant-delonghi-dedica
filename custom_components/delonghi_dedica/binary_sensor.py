@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .entity import CoffeeCycleEntity, GrinderEntity
 from .grinder import GrinderTracker
+from .maintenance import DescalingHistory
 from .models import CycleResult, GrindResult
 from .tracker import CoffeeCycleTracker
 
@@ -125,6 +126,8 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
         if last_state is None:
             return
         attrs = last_state.attributes
+        if attrs.get("maintenance"):
+            self.tracker.maintenance = DescalingHistory.restore(attrs["maintenance"])
         self.tracker.water_used_ml = float(attrs.get("water_used_ml", 0))
         self.tracker.water_since_refill_ml = float(attrs.get("water_since_refill_ml", 0))
         self.tracker.last_refill_at = dt_util.parse_datetime(attrs.get("last_refill_at") or "")
@@ -167,6 +170,7 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict:
         result = self.tracker.last_result
         attrs = {
+            "maintenance": self.tracker.maintenance.snapshot(),
             "water_used_ml": self.tracker.water_used_ml,
             "water_since_refill_ml": self.tracker.water_since_refill_ml,
             "last_water_ml": self.tracker.last_water_ml,

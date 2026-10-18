@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import CONF_POWER_SWITCH, DEFAULT_PREHEAT_DELAY_SECONDS, DOMAIN
 from .entity import CoffeeCycleEntity
@@ -23,7 +24,13 @@ async def async_setup_entry(
     """Set up De'Longhi Dedica buttons."""
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
-        [ResetTodayButton(tracker), ForcePreheatButton(tracker), TankRefilledButton(tracker)]
+        [
+            ResetTodayButton(tracker),
+            ForcePreheatButton(tracker),
+            TankRefilledButton(tracker),
+            MaintenanceButton(tracker, "descaling_completed", "Descaling completed"),
+            MaintenanceButton(tracker, "descale_warning_seen", "Descale warning seen"),
+        ]
     )
 
 
@@ -92,3 +99,23 @@ class TankRefilledButton(CoffeeCycleEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         self.tracker.mark_tank_refilled()
+
+
+class MaintenanceButton(CoffeeCycleEntity, ButtonEntity):
+    """Explicit confirmation of the LED or a completed descaling program."""
+
+    _attr_icon = "mdi:coffee-maker-check"
+
+    def __init__(self, tracker: CoffeeCycleTracker, key: str, name: str) -> None:
+        super().__init__(tracker)
+        self._key = key
+        self._attr_name = name
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_{key}"
+
+    async def async_press(self) -> None:
+        if self._key == "descaling_completed":
+            self.tracker.maintenance.mark_descaled(dt_util.utcnow())
+        else:
+            self.tracker.maintenance.mark_warning(dt_util.utcnow())
+        self.tracker._async_notify()

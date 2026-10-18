@@ -7,6 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .entity import CoffeeCycleEntity, GrinderEntity
@@ -24,6 +25,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             StateSensor(tracker),
+            *[MaintenanceSensor(tracker, key, name) for key, name in MAINTENANCE_SENSORS.items()],
             LastClassificationSensor(tracker),
             LastBrewTimeSensor(tracker),
             LastDurationSensor(tracker),
@@ -367,3 +369,58 @@ class WaterEstimateSensor(_CoffeeSensor):
     @property
     def extra_state_attributes(self) -> dict:
         return {"estimated": True, "updates": "after_completed_cycle"}
+
+
+MAINTENANCE_SENSORS = {
+    "last_descaled": "Last descaled",
+    "brews_since_descaling": "Brews since descaling",
+    "water_since_descaling": "Estimated water since descaling",
+    "pump_since_descaling": "Observed pump time since descaling",
+    "brews_until_descaling": "Estimated brews until descale warning",
+    "next_descaling": "Estimated next descale warning",
+}
+
+
+class MaintenanceSensor(_CoffeeSensor):
+    """Usage since confirmed maintenance and a forecast learned from LED reports."""
+
+    _attr_icon = "mdi:coffee-maker-check"
+
+    def __init__(self, tracker: CoffeeCycleTracker, key: str, name: str) -> None:
+        super().__init__(tracker, key, name)
+        self._key = key
+        if key in ("last_descaled", "next_descaling"):
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        elif key == "water_since_descaling":
+            self._attr_native_unit_of_measurement = "mL"
+            self._attr_device_class = SensorDeviceClass.VOLUME
+        elif key == "pump_since_descaling":
+            self._attr_native_unit_of_measurement = UnitOfTime.SECONDS
+            self._attr_device_class = SensorDeviceClass.DURATION
+
+    @property
+    def native_value(self):
+        h = self.tracker.maintenance
+        if h.last_descaled_at is None:
+            return None
+        return {
+            "last_descaled": dt_util.parse_datetime(h.last_descaled_at),
+            "brews_since_descaling": h.brews,
+            "water_since_descaling": round(h.water_ml, 1),
+            "pump_since_descaling": round(h.pump_seconds, 1),
+            "brews_until_descaling": h.brews_remaining,
+            "next_descaling": h.expected_warning_at(dt_util.utcnow()),
+        }[self._key]
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        h = self.tracker.maintenance
+        return {
+            "learned_intervals": len(h.matching_observations),
+            "forecast_status": "learning" if not h.matching_observations else "estimated",
+            "water_source": h.water_source,
+            "hardness_setting": h.hardness_setting,
+            "warning_seen_at": h.warning_seen_at,
+            "pump_tracking_started_at": h.pump_tracking_started_at,
+            "pump_time_is_partial": True,
+        }

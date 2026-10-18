@@ -164,6 +164,59 @@ finish recording before restarting HA. With **Debug recording** enabled,
 automatically suspected sessions also save a trace when the suspicion clears.
 The first labelled run can be used to tune the detector against the real machine.
 
+## Predicting the next descaling warning
+
+DeLonghi's [descaling FAQ](https://www.delonghi.com/en-us/faqs/Descale-Light-is-always-flashing-or-not-turning-off/a/570261)
+relates the warning to water use and the selected water hardness. The EC685
+instructions describe an operating interval adjusted by hardness. The official
+sources checked do not publish a volume/count threshold or identify exactly
+what the firmware accumulates (flow pulses, pump runtime or dispensing counts).
+The manual's separate 200-coffee spout-cleaning interval is not a descaling
+threshold. We therefore do not assume a factory number of coffees or litres.
+
+Press **Descaling completed** after the full program including rinsing finishes.
+It records the completion time and resets independent counters for brews,
+estimated water, and observed pump time since maintenance. Ordinary coffee-counter
+resets and tank refills do not reset maintenance. Maintenance state and the last
+12 learned intervals persist via the Active entity's restore attributes. While
+**Descaling recording** is on, water/pump/brew maintenance counters pause so the
+cleaning program does not consume the next interval's budget. Confirm completion
+separately after stopping recording; a power-pattern suspicion never resets it.
+
+When the machine's orange warning next appears, press **Descale warning seen**
+as soon as practical. The first press in each interval captures its usage budget;
+repeated presses do not add samples. Forecasts remain unknown until there is a
+valid observed interval. Afterwards **Estimated brews until descale warning**
+uses the median observed brew budget; **Estimated next descale warning** uses
+the median estimated-water budget and the current interval's water use per day,
+waiting at least seven days to estimate that rate. These predict the reported
+LED warning, not measured limescale, and one learned interval is a weak estimate.
+Usage continues accumulating between the warning and completed maintenance,
+but that delay does not increase the learned budget.
+
+**Observed pump time since descaling** counts only coherent heater-off pump
+samples with intervals at most five seconds. It is a partial observation, not
+full pump runtime. Its `pump_tracking_started_at` attribute identifies when
+collection actually began. Estimated water and detected coffees remain subject
+to classifier errors, feed outages and calibration drift.
+
+An optional `/config/delonghi_dedica_maintenance_baselines.json` seeds a confirmed
+completion recorded before this version loads. It is a map keyed by config entry
+ID; each record has `last_descaled_at` (timezone-aware ISO timestamp),
+`total_brews_baseline`, `water_used_baseline_ml`, `water_source`, and
+`hardness_setting`. It is only used when there is no restored completion.
+Differences in existing cumulative counters recover brew/water usage while a
+restart is postponed; pump history cannot be recovered that way. Counter resets
+during this pending period can make the recovered usage incomplete. Subsequent
+completion markers use the button, not the seed file. The seed stores the user's
+reported facts; no hardness value is inferred from their location or water type.
+
+Learning applies only to unchanged water and machine settings. If hardness,
+water treatment or flow calibration changes, previous budgets may no longer
+apply. The history keeps source/setting labels and only uses matching intervals;
+currently these labels are set by the optional baseline file on first setup
+(defaults: unknown). Do not change a machine setting just to move its warning.
+
 ## Coffee grinder
 
 The grinder is detected as a **separate device** ("Coffee Grinder") and needs
