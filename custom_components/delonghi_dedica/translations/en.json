@@ -56,6 +56,9 @@
       },
       "force_preheat": {
         "name": "Force preheat"
+      },
+      "tank_refilled": {
+        "name": "Tank refilled"
       }
     },
     "binary_sensor": {
@@ -67,6 +70,9 @@
       },
       "grinding": {
         "name": "Grinding"
+      },
+      "descaling_suspected": {
+        "name": "Descaling suspected"
       }
     },
     "event": {
@@ -77,6 +83,9 @@
     "switch": {
       "debug_recording": {
         "name": "Debug recording"
+      },
+      "descaling_recording": {
+        "name": "Descaling recording"
       }
     },
     "sensor": {
@@ -133,6 +142,15 @@
       },
       "grinder_total_grinds": {
         "name": "Total grinds"
+      },
+      "water_used": {
+        "name": "Estimated water used"
+      },
+      "tank_remaining": {
+        "name": "Estimated tank remaining"
+      },
+      "last_water": {
+        "name": "Last estimated water use"
       }
     }
   },

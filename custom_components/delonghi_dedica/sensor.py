@@ -30,6 +30,9 @@ async def async_setup_entry(
             LastEnergySensor(tracker),
             CoffeesTodaySensor(tracker),
             TotalBrewsSensor(tracker),
+            WaterEstimateSensor(tracker, "water_used", "Estimated water used"),
+            WaterEstimateSensor(tracker, "tank_remaining", "Estimated tank remaining"),
+            WaterEstimateSensor(tracker, "last_water", "Last estimated water use"),
             # diagnostics: the features the classifier decided on (handy for tuning)
             LastMaxPowerSensor(tracker),
             LastTransitionsSensor(tracker),
@@ -334,3 +337,33 @@ class GrinderTotalSensor(_GrinderSensor):
     @property
     def native_value(self) -> int:
         return self.tracker.total_grinds
+
+
+class WaterEstimateSensor(_CoffeeSensor):
+    """Calibrated water estimates, updated after each completed cycle."""
+
+    _attr_native_unit_of_measurement = "mL"
+    _attr_device_class = SensorDeviceClass.VOLUME
+    _attr_icon = "mdi:water"
+
+    def __init__(self, tracker: CoffeeCycleTracker, key: str, name: str) -> None:
+        super().__init__(tracker, key, name)
+        self._key = key
+        self._attr_state_class = (
+            SensorStateClass.TOTAL_INCREASING
+            if key == "water_used"
+            else SensorStateClass.MEASUREMENT
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        value = {
+            "water_used": self.tracker.water_used_ml,
+            "tank_remaining": self.tracker.tank_remaining_ml,
+            "last_water": self.tracker.last_water_ml,
+        }[self._key]
+        return round(value, 1) if value is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {"estimated": True, "updates": "after_completed_cycle"}

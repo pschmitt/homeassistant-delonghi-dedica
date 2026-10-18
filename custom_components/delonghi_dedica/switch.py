@@ -22,7 +22,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([DebugRecordingSwitch(tracker)])
+    async_add_entities([DebugRecordingSwitch(tracker), DescalingRecordingSwitch(tracker)])
 
 
 class DebugRecordingSwitch(CoffeeCycleEntity, RestoreEntity, SwitchEntity):
@@ -57,4 +57,33 @@ class DebugRecordingSwitch(CoffeeCycleEntity, RestoreEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.tracker.debug_recording = False
+        self.async_write_ha_state()
+
+
+class DescalingRecordingSwitch(CoffeeCycleEntity, SwitchEntity):
+    """Manually label and capture the upcoming descale for detector calibration."""
+
+    _attr_name = "Descaling recording"
+    _attr_translation_key = "descaling_recording"
+    _attr_icon = "mdi:record-rec"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_descaling_recording"
+
+    @property
+    def is_on(self) -> bool:
+        return self.tracker.descaling_recording
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if not self.tracker.descaling_recording:
+            self.tracker._maintenance_samples.clear()
+        self.tracker.descaling_recording = True
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        if self.tracker.descaling_recording:
+            self.tracker.save_descaling_trace(manual=True)
+        self.tracker.descaling_recording = False
         self.async_write_ha_state()

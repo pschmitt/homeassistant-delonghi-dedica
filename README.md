@@ -129,6 +129,41 @@ decided by the *absence* of pump, i.e. at the end.
 All thresholds live in [`parameters.yaml`](custom_components/delonghi_dedica/parameters.yaml)
 — edit and restart Home Assistant to retune without touching code.
 
+## Water estimates and descaling
+
+Three sensors expose **Estimated water used** (cumulative), **Last estimated
+water use**, and **Estimated tank remaining**, in mL. Press **Tank refilled**
+after filling to MAX. Remaining water stays unknown until the first confirmed
+refill; partial top-ups cannot be inferred. Accounting survives HA restarts and
+is independent of resetting the coffee counters. Values update after each cycle.
+
+These are rough estimates from power-classified cycles, not measured flow. The
+starting calibration in `parameters.yaml` is a 1100 mL tank, 2 mL/s for brewing,
+6 mL/s for pump-only flushing, and 0.5 mL/s for steaming. Brew and steam use cycle
+duration minus the idle-confirmation tail. Flush uses observed pump-floor time,
+which misses pumping hidden by the heater. Heat-up and ignored cycles add zero.
+Coffee absorption, pre-infusion, steam preparation, missed cycles and power-feed
+outages cause drift. Adjust the rates against actual tank depletion, then restart
+Home Assistant. No historical usage is backfilled. A long pumped hot-water cycle
+uses the flush rate; the estimate is especially uncertain during descaling.
+
+**Descaling suspected** is an experimental binary sensor: at least eight pump
+bursts separated by >5 seconds, spanning at least three minutes, with at least
+30 seconds of observed pumping in a rolling 15-minute window. It needs coherent
+current/PF attributes. It clears after three minutes without observed pumping.
+Repeated flushing can produce the same pattern. It does not confirm completion,
+reset maintenance reminders, or change coffee classification/counters.
+
+For the upcoming descale, turn **Descaling recording** on immediately before
+starting, and off once the entire program including rinsing has finished. This
+saves a manually labelled full-session trace under
+`/config/delonghi_dedica_traces/descaling/`, including pauses across individual
+cycles. Recording is capped at the most recent 7200 samples (about two hours at
+1 Hz); the newest 20 files are retained. The switch starts off after a restart;
+finish recording before restarting HA. With **Debug recording** enabled,
+automatically suspected sessions also save a trace when the suspicion clears.
+The first labelled run can be used to tune the detector against the real machine.
+
 ## Coffee grinder
 
 The grinder is detected as a **separate device** ("Coffee Grinder") and needs

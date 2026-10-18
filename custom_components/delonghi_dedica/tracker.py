@@ -87,6 +87,7 @@ from .const import (
     DEFAULT_WARM_WINDOW_SECONDS,
 )
 from .models import CycleResult, Thresholds
+from .parameters import PARAMS
 from .profile import classify_cycle
 
 _LOGGER = logging.getLogger(__name__)
@@ -113,6 +114,16 @@ class CoffeeCycleTracker:
         self.ended_at: datetime | None = None
         self.last_result: CycleResult | None = None
         self.last_brew_at: datetime | None = None
+        self.water_used_ml = 0.0
+        self.water_since_refill_ml = 0.0
+        self.last_water_ml: float | None = None
+        self.last_refill_at: datetime | None = None
+        self.descaling_recording = False
+        self.descaling_suspected = False
+        self.last_descaling_suspected_at: datetime | None = None
+        self._maintenance_samples = deque(maxlen=7200)
+        self._pump_intervals = deque(maxlen=3600)
+        self._descaling_cancel: Callable[[], None] | None = None
         self.today_count = 0
         self.total_brews = 0
         self.today = dt_util.now().date()
@@ -175,6 +186,90 @@ class CoffeeCycleTracker:
         self._cooldown_until: datetime | None = None
         self._last_power_changed_at: datetime | None = None
         self._signature_band_started_at: datetime | None = None
+
+    @property
+    def tank_remaining_ml(self) -> float | None:
+        if self.last_refill_at is None:
+            return None
+        return max(0.0, PARAMS["tank_capacity_ml"] - self.water_since_refill_ml)
+
+    @callback
+    def mark_tank_refilled(self) -> None:
+        """User confirms a full tank; never infer refills from power."""
+        self.last_refill_at = dt_util.utcnow()
+        self.water_since_refill_ml = 0.0
+        self._async_notify()
+
+    @callback
+    def _track_maintenance(self, now: datetime) -> None:
+        """Detect a prolonged repeating pump pattern independently of cycle splits.
+
+        Require coherent current/PF readings and reject stale sampling intervals.
+        This is deliberately a suspicion: repeated flushing can look identical.
+        """
+        previous = self._last_power_changed_at
+        if previous is None:
+            return
+        dt = (now - previous).total_seconds()
+        cutoff = now - timedelta(seconds=PARAMS["descaling_window_seconds"])
+        while self._pump_intervals and self._pump_intervals[0][0] < cutoff:
+            self._pump_intervals.popleft()
+        if not (
+            0 < dt <= 5
+            and self.current_i is not None
+            and self.current_pf is not None
+            and self._in_pump_band(self.current_power_w, self.current_i, self.current_pf)
+        ):
+            return
+        self._pump_intervals.append((now, dt))
+        intervals = list(self._pump_intervals)
+        bursts = 1 + sum(
+            (b[0] - a[0]).total_seconds() > 5 for a, b in zip(intervals, intervals[1:])
+        )
+        if (
+            bursts >= PARAMS["descaling_min_bursts"]
+            and (now - intervals[0][0]).total_seconds() >= PARAMS["descaling_min_span_seconds"]
+            and sum(sample[1] for sample in intervals) >= PARAMS["descaling_min_pump_seconds"]
+        ):
+            if not self.descaling_suspected:
+                self.last_descaling_suspected_at = now
+                _LOGGER.info("Possible descaling detected; repeated prolonged pumping")
+            self.descaling_suspected = True
+        if self.descaling_suspected:
+            if self._descaling_cancel is not None:
+                self._descaling_cancel()
+            self._descaling_cancel = async_call_later(
+                self.hass, PARAMS["descaling_idle_seconds"], self._end_descaling_suspicion
+            )
+
+    @callback
+    def _end_descaling_suspicion(self, _now) -> None:
+        self._descaling_cancel = None
+        self.descaling_suspected = False
+        if self.debug_recording and not self.descaling_recording:
+            self.save_descaling_trace(manual=False)
+        self._pump_intervals.clear()
+        self._async_notify()
+
+    @callback
+    def save_descaling_trace(self, *, manual: bool) -> None:
+        if self._maintenance_samples:
+            samples = list(self._maintenance_samples)
+            t0 = samples[0][0]
+            path = Path(self.hass.config.path("delonghi_dedica_traces", "descaling"))
+            label = "manual" if manual else "suspected"
+            path /= dt_util.utcnow().strftime(f"%Y%m%dT%H%M%S_{label}.json")
+            self.hass.async_add_executor_job(
+                _write_json,
+                path,
+                {
+                    "classification": "descaling_manual" if manual else "descaling_suspected",
+                    "confirmed": manual,
+                    "started_at": t0.isoformat(),
+                    "ended_at": samples[-1][0].isoformat(),
+                    "samples": [_sample_dict(t0, *sample) for sample in samples],
+                },
+            )
 
     @property
     def thresholds(self) -> Thresholds:
@@ -331,6 +426,9 @@ class CoffeeCycleTracker:
         self._unsubs.clear()
         self._cancel_all_timers()
         self._cancel_ready_timer()
+        if self._descaling_cancel is not None:
+            self._descaling_cancel()
+            self._descaling_cancel = None
 
     @callback
     def _async_state_changed(self, event: Event) -> None:
@@ -339,6 +437,7 @@ class CoffeeCycleTracker:
             return
         if new_state.entity_id == self.config_entry.data[CONF_POWER_SENSOR]:
             now = _state_time(new_state)
+            self._track_maintenance(now)
             self._record_power_interval(now)
             # Accumulate the interval just ended at the PREVIOUS sample's values,
             # so read/update current_power_w/_i/_pf together, after this call.
@@ -350,6 +449,10 @@ class CoffeeCycleTracker:
             self.current_pf = _derive_pf(self.current_power_w, current, voltage)
             self._last_power_changed_at = now
             self._record_sample(now, self.current_power_w, current, voltage)
+            if (
+                self.debug_recording or self.descaling_recording
+            ) and self.current_power_w is not None:
+                self._maintenance_samples.append((now, self.current_power_w, current, voltage))
             self._evaluate_power(self.current_power_w)
             self._maybe_confirm_brew()
         self._async_notify()
@@ -730,6 +833,23 @@ class CoffeeCycleTracker:
         energy_wh = self._energy_delta_wh()
         classification, reason = self._classify(duration_s, energy_wh)
 
+        # Cycle duration includes the idle-confirmation tail. These are calibrated
+        # estimates, not flow-meter readings; heat-up alone consumes no water.
+        dispense_s = max(0.0, duration_s - self.thresholds.idle_confirm_seconds)
+        if classification == "brew":
+            self.last_water_ml = dispense_s * PARAMS["brew_water_ml_per_second"]
+        elif classification == "flush":
+            self.last_water_ml = self.pump_run_s * PARAMS["flush_water_ml_per_second"]
+        elif classification == "steam":
+            rate = (
+                "flush_water_ml_per_second" if self.pump_run_s > 0 else "steam_water_ml_per_second"
+            )
+            self.last_water_ml = dispense_s * PARAMS[rate]
+        else:
+            self.last_water_ml = 0.0
+        self.water_used_ml += self.last_water_ml
+        self.water_since_refill_ml += self.last_water_ml
+
         self.last_result = CycleResult(
             classification=classification,
             started_at=self.started_at,
@@ -991,7 +1111,7 @@ def _as_float(state: State | None) -> float | None:
 
 def _state_time(state: State) -> datetime:
     """Return the best timestamp for interval accounting."""
-    changed = state.last_changed
+    changed = state.last_updated
     if changed.tzinfo is None:
         return dt_util.as_utc(changed)
     return changed.astimezone(UTC)

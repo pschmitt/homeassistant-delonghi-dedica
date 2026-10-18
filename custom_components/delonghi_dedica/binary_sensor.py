@@ -27,6 +27,7 @@ async def async_setup_entry(
         [
             ActiveBinarySensor(tracker),
             HeatedUpBinarySensor(tracker),
+            DescalingSuspectedBinarySensor(tracker),
             GrinderGrindingBinarySensor(grinder),
         ]
     )
@@ -124,6 +125,13 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
         if last_state is None:
             return
         attrs = last_state.attributes
+        self.tracker.water_used_ml = float(attrs.get("water_used_ml", 0))
+        self.tracker.water_since_refill_ml = float(attrs.get("water_since_refill_ml", 0))
+        self.tracker.last_refill_at = dt_util.parse_datetime(attrs.get("last_refill_at") or "")
+        self.tracker.last_descaling_suspected_at = dt_util.parse_datetime(
+            attrs.get("last_descaling_suspected_at") or ""
+        )
+        self.tracker.last_water_ml = attrs.get("last_water_ml")
         last_result = _restore_result(attrs)
         self.tracker.restore_state(
             active=last_state.state == "on",
@@ -159,6 +167,15 @@ class ActiveBinarySensor(CoffeeCycleEntity, RestoreEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict:
         result = self.tracker.last_result
         attrs = {
+            "water_used_ml": self.tracker.water_used_ml,
+            "water_since_refill_ml": self.tracker.water_since_refill_ml,
+            "last_water_ml": self.tracker.last_water_ml,
+            "last_refill_at": self.tracker.last_refill_at.isoformat()
+            if self.tracker.last_refill_at
+            else None,
+            "last_descaling_suspected_at": self.tracker.last_descaling_suspected_at.isoformat()
+            if self.tracker.last_descaling_suspected_at
+            else None,
             "power_w": self.tracker.current_power_w,
             "started_at": self.tracker.started_at.isoformat() if self.tracker.started_at else None,
             "start_energy_kwh": self.tracker.start_energy_kwh,
@@ -271,3 +288,25 @@ def _restore_result(attrs: dict) -> CycleResult | None:
         else None,
         reason=str(attrs.get("last_reason", "")),
     )
+
+
+class DescalingSuspectedBinarySensor(CoffeeCycleEntity, BinarySensorEntity):
+    """Experimental power-pattern match, not confirmation of descaling."""
+
+    _attr_name = "Descaling suspected"
+    _attr_translation_key = "descaling_suspected"
+    _attr_icon = "mdi:coffee-maker-outline"
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_descaling_suspected"
+
+    @property
+    def is_on(self) -> bool:
+        return self.tracker.descaling_suspected
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        last = self.tracker.last_descaling_suspected_at
+        return {"experimental": True, "last_suspected_at": last.isoformat() if last else None}

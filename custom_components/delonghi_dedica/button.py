@@ -22,7 +22,9 @@ async def async_setup_entry(
 ) -> None:
     """Set up De'Longhi Dedica buttons."""
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([ResetTodayButton(tracker), ForcePreheatButton(tracker)])
+    async_add_entities(
+        [ResetTodayButton(tracker), ForcePreheatButton(tracker), TankRefilledButton(tracker)]
+    )
 
 
 class ResetTodayButton(CoffeeCycleEntity, ButtonEntity):
@@ -75,3 +77,18 @@ class ForcePreheatButton(CoffeeCycleEntity, ButtonEntity):
         await self.hass.services.async_call(
             "switch", "turn_on", {"entity_id": power_switch}, blocking=True
         )
+
+
+class TankRefilledButton(CoffeeCycleEntity, ButtonEntity):
+    """Mark a confirmed fill to the tank's maximum level."""
+
+    _attr_name = "Tank refilled"
+    _attr_translation_key = "tank_refilled"
+    _attr_icon = "mdi:water-plus"
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_tank_refilled"
+
+    async def async_press(self) -> None:
+        self.tracker.mark_tank_refilled()

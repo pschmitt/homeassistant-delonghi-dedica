@@ -21,6 +21,15 @@ _PATH = Path(__file__).parent / "parameters.yaml"
 # Built-in defaults — must stay in sync with parameters.yaml (this is the safety
 # net used if the YAML can't be read).
 _FALLBACK: dict[str, float | int] = {
+    "tank_capacity_ml": 1100.0,
+    "brew_water_ml_per_second": 2.0,
+    "flush_water_ml_per_second": 6.0,
+    "steam_water_ml_per_second": 0.5,
+    "descaling_window_seconds": 900.0,
+    "descaling_min_span_seconds": 180.0,
+    "descaling_min_bursts": 8,
+    "descaling_min_pump_seconds": 30.0,
+    "descaling_idle_seconds": 180.0,
     # candidate detection
     "start_threshold_w": 150.0,
     "idle_threshold_w": 25.0,

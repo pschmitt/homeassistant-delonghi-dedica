@@ -138,3 +138,17 @@ signature_max_w: 300.0
 signature_confirm_seconds: 2.0
 min_signature_seconds: 10.0
 max_signature_start_seconds: 60.0
+
+# Approximate tank accounting. Calibrate rates against actual tank depletion.
+# Brew/steam use cycle duration minus the idle confirmation tail; flush uses
+# observed pump time. Heater-on pump time cannot be measured from pump floor.
+tank_capacity_ml: 1100.0
+brew_water_ml_per_second: 2.0
+flush_water_ml_per_second: 6.0
+steam_water_ml_per_second: 0.5
+# Experimental: repeated pump bursts over several minutes, not a confirmed descale.
+descaling_window_seconds: 900.0
+descaling_min_span_seconds: 180.0
+descaling_min_bursts: 8
+descaling_min_pump_seconds: 30.0
+descaling_idle_seconds: 180.0
