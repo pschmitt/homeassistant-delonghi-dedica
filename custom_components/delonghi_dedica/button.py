@@ -105,6 +105,7 @@ class MaintenanceButton(CoffeeCycleEntity, ButtonEntity):
     """Explicit confirmation of the LED or a completed descaling program."""
 
     _attr_icon = "mdi:coffee-maker-check"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, tracker: CoffeeCycleTracker, key: str, name: str) -> None:
         super().__init__(tracker)
