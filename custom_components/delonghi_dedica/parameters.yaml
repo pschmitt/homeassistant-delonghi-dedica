@@ -142,7 +142,7 @@ max_signature_start_seconds: 60.0
 # Approximate tank accounting. Calibrate rates against actual tank depletion.
 # Brew/steam use cycle duration minus the idle confirmation tail; flush uses
 # observed pump time. Heater-on pump time cannot be measured from pump floor.
-tank_capacity_ml: 1100.0
+tank_capacity_ml: 1000.0
 brew_water_ml_per_second: 2.0
 flush_water_ml_per_second: 6.0
 steam_water_ml_per_second: 0.5

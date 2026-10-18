@@ -138,7 +138,7 @@ refill; partial top-ups cannot be inferred. Accounting survives HA restarts and
 is independent of resetting the coffee counters. Values update after each cycle.
 
 These are rough estimates from power-classified cycles, not measured flow. The
-starting calibration in `parameters.yaml` is a 1100 mL tank, 2 mL/s for brewing,
+starting calibration in `parameters.yaml` is a 1000 mL tank (MAX line), 2 mL/s for brewing,
 6 mL/s for pump-only flushing, and 0.5 mL/s for steaming. Brew and steam use cycle
 duration minus the idle-confirmation tail. Flush uses observed pump-floor time,
 which misses pumping hidden by the heater. Heat-up and ignored cycles add zero.
