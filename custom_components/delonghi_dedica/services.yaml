@@ -22,3 +22,46 @@ reset_counters:
       default: false
       selector:
         boolean:
+
+set_water_counters:
+  name: Set water counters
+  description: >-
+    Overwrite the estimated water counters, e.g. after measuring what is actually
+    left in the tank. Omitted fields are left unchanged.
+  fields:
+    entry_id:
+      name: Entry ID
+      description: Optional De'Longhi Dedica config entry ID. If omitted, all entries are updated.
+      required: false
+      selector:
+        text:
+    water_used_ml:
+      name: Total water used
+      description: Cumulative estimated water used (mL).
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          unit_of_measurement: mL
+          mode: box
+    water_since_refill_ml:
+      name: Water since refill
+      description: Water used since the last confirmed refill (mL); tank remaining is capacity minus this.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 10000
+          unit_of_measurement: mL
+          mode: box
+    water_since_descaling_ml:
+      name: Water since descaling
+      description: Estimated water since the last descaling (mL), used to learn the descale interval.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          unit_of_measurement: mL
+          mode: box

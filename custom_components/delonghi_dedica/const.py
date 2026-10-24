@@ -69,6 +69,10 @@ CONF_RESET_TOTAL = "reset_total"
 CONF_ENTRY_ID = "entry_id"
 
 SERVICE_RESET_COUNTERS = "reset_counters"
+SERVICE_SET_WATER_COUNTERS = "set_water_counters"
+CONF_WATER_USED_ML = "water_used_ml"
+CONF_WATER_SINCE_REFILL_ML = "water_since_refill_ml"
+CONF_WATER_SINCE_DESCALING_ML = "water_since_descaling_ml"
 
 # Default thresholds are loaded from parameters.yaml (single source of truth, so
 # the curves can be retuned without code changes). See parameters.py for details.

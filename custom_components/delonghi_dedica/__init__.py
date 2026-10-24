@@ -16,11 +16,15 @@ from .const import (
     CONF_POWER_SENSOR,
     CONF_RESET_TODAY,
     CONF_RESET_TOTAL,
+    CONF_WATER_SINCE_DESCALING_ML,
+    CONF_WATER_SINCE_REFILL_ML,
+    CONF_WATER_USED_ML,
     DOMAIN,
     ISSUE_ENERGY_SENSOR_NOT_FOUND,
     ISSUE_POWER_SENSOR_NOT_FOUND,
     PLATFORMS,
     SERVICE_RESET_COUNTERS,
+    SERVICE_SET_WATER_COUNTERS,
 )
 from .grinder import GrinderTracker
 from .tracker import CoffeeCycleTracker
@@ -35,6 +39,16 @@ SERVICE_RESET_COUNTERS_SCHEMA = vol.Schema(
         vol.Optional(CONF_ENTRY_ID): cv.string,
         vol.Optional(CONF_RESET_TODAY, default=True): cv.boolean,
         vol.Optional(CONF_RESET_TOTAL, default=False): cv.boolean,
+    }
+)
+
+_WATER_ML = vol.All(vol.Coerce(float), vol.Range(min=0))
+SERVICE_SET_WATER_COUNTERS_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_ENTRY_ID): cv.string,
+        vol.Optional(CONF_WATER_USED_ML): _WATER_ML,
+        vol.Optional(CONF_WATER_SINCE_REFILL_ML): _WATER_ML,
+        vol.Optional(CONF_WATER_SINCE_DESCALING_ML): _WATER_ML,
     }
 )
 
@@ -61,6 +75,21 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
         SERVICE_RESET_COUNTERS,
         async_reset_counters,
         schema=SERVICE_RESET_COUNTERS_SCHEMA,
+    )
+
+    async def async_set_water_counters(call: ServiceCall) -> None:
+        for tracker in _trackers_for_service(hass, call.data.get(CONF_ENTRY_ID)):
+            tracker.set_water_counters(
+                water_used_ml=call.data.get(CONF_WATER_USED_ML),
+                water_since_refill_ml=call.data.get(CONF_WATER_SINCE_REFILL_ML),
+                water_since_descaling_ml=call.data.get(CONF_WATER_SINCE_DESCALING_ML),
+            )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_WATER_COUNTERS,
+        async_set_water_counters,
+        schema=SERVICE_SET_WATER_COUNTERS_SCHEMA,
     )
     return True
 

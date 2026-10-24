@@ -408,6 +408,23 @@ class CoffeeCycleTracker:
             self.total_brews = 0
         self._async_notify()
 
+    @callback
+    def set_water_counters(
+        self,
+        *,
+        water_used_ml: float | None = None,
+        water_since_refill_ml: float | None = None,
+        water_since_descaling_ml: float | None = None,
+    ) -> None:
+        """Overwrite water accounting, e.g. after measuring actual tank depletion."""
+        if water_used_ml is not None:
+            self.water_used_ml = water_used_ml
+        if water_since_refill_ml is not None:
+            self.water_since_refill_ml = water_since_refill_ml
+        if water_since_descaling_ml is not None:
+            self.maintenance.water_ml = water_since_descaling_ml
+        self._async_notify()
+
     async def async_start(self) -> None:
         """Start watching the configured power sensor."""
         if self.maintenance.last_descaled_at is None:
