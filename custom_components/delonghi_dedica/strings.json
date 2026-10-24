@@ -79,6 +79,9 @@
       },
       "descaling_suspected": {
         "name": "Descaling suspected"
+      },
+      "water_low": {
+        "name": "Water low"
       }
     },
     "event": {
@@ -175,6 +178,14 @@
       },
       "next_descaling": {
         "name": "Estimated next descale warning"
+      }
+    },
+    "number": {
+      "brew_water_rate": {
+        "name": "Brew water rate"
+      },
+      "low_water_threshold": {
+        "name": "Low water threshold"
       }
     }
   },

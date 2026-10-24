@@ -29,6 +29,7 @@ async def async_setup_entry(
             ActiveBinarySensor(tracker),
             HeatedUpBinarySensor(tracker),
             DescalingSuspectedBinarySensor(tracker),
+            WaterLowBinarySensor(tracker),
             GrinderGrindingBinarySensor(grinder),
         ]
     )
@@ -314,3 +315,32 @@ class DescalingSuspectedBinarySensor(CoffeeCycleEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict:
         last = self.tracker.last_descaling_suspected_at
         return {"experimental": True, "last_suspected_at": last.isoformat() if last else None}
+
+
+class WaterLowBinarySensor(CoffeeCycleEntity, BinarySensorEntity):
+    """Estimated tank level at or below the low-water threshold.
+
+    Unknown until the first confirmed refill (no tank baseline yet).
+    """
+
+    _attr_name = "Water low"
+    _attr_translation_key = "water_low"
+    _attr_icon = "mdi:water-alert"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, tracker: CoffeeCycleTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_water_low"
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.tracker.water_low
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        remaining = self.tracker.tank_remaining_ml
+        return {
+            "estimated": True,
+            "tank_remaining_ml": round(remaining, 1) if remaining is not None else None,
+            "threshold_ml": self.tracker.low_water_threshold_ml,
+        }

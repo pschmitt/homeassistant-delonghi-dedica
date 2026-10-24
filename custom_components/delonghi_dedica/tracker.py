@@ -120,6 +120,9 @@ class CoffeeCycleTracker:
         self.water_since_refill_ml = 0.0
         self.last_water_ml: float | None = None
         self.last_refill_at: datetime | None = None
+        # Runtime-adjustable via number entities (restored there); PARAMS are defaults.
+        self.brew_water_ml_per_second = float(PARAMS["brew_water_ml_per_second"])
+        self.low_water_threshold_ml = float(PARAMS["low_water_threshold_ml"])
         self.descaling_recording = False
         self.descaling_suspected = False
         self.last_descaling_suspected_at: datetime | None = None
@@ -194,6 +197,13 @@ class CoffeeCycleTracker:
         if self.last_refill_at is None:
             return None
         return max(0.0, PARAMS["tank_capacity_ml"] - self.water_since_refill_ml)
+
+    @property
+    def water_low(self) -> bool | None:
+        remaining = self.tank_remaining_ml
+        if remaining is None:
+            return None
+        return remaining <= self.low_water_threshold_ml
 
     @callback
     def mark_tank_refilled(self) -> None:
@@ -857,7 +867,7 @@ class CoffeeCycleTracker:
         # estimates, not flow-meter readings; heat-up alone consumes no water.
         dispense_s = max(0.0, duration_s - self.thresholds.idle_confirm_seconds)
         if classification == "brew":
-            self.last_water_ml = dispense_s * PARAMS["brew_water_ml_per_second"]
+            self.last_water_ml = dispense_s * self.brew_water_ml_per_second
         elif classification == "flush":
             self.last_water_ml = self.pump_run_s * PARAMS["flush_water_ml_per_second"]
         elif classification == "steam":

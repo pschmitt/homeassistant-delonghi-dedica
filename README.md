@@ -137,14 +137,21 @@ after filling to MAX. Remaining water stays unknown until the first confirmed
 refill; partial top-ups cannot be inferred. Accounting survives HA restarts and
 is independent of resetting the coffee counters. Values update after each cycle.
 
+**Water low** (problem binary sensor) turns on when the estimated tank level is
+at or below **Low water threshold** (default 150 mL, a few shots).
+
 These are rough estimates from power-classified cycles, not measured flow. The
-starting calibration in `parameters.yaml` is a 1000 mL tank (MAX line), 2 mL/s for brewing,
-6 mL/s for pump-only flushing, and 0.5 mL/s for steaming. Brew and steam use cycle
+starting calibration in `parameters.yaml` is a 1000 mL tank (MAX line), 1.55 mL/s for
+brewing (calibrated 2026-10-24 against a measured 772 mL tank depletion), 6 mL/s for
+pump-only flushing, and 0.5 mL/s for steaming. The brew rate and low-water threshold
+are also **number** entities (configuration category) that override `parameters.yaml`
+at runtime and survive restarts: to recalibrate, measure what is left before a refill
+and scale **Brew water rate** by `actual used / estimated used`. Brew and steam use cycle
 duration minus the idle-confirmation tail. Flush uses observed pump-floor time,
 which misses pumping hidden by the heater. Heat-up and ignored cycles add zero.
 Coffee absorption, pre-infusion, steam preparation, missed cycles and power-feed
-outages cause drift. Adjust the rates against actual tank depletion, then restart
-Home Assistant. No historical usage is backfilled. A long pumped hot-water cycle
+outages cause drift. Adjust the other rates against actual tank depletion, then
+restart Home Assistant. No historical usage is backfilled. A long pumped hot-water cycle
 uses the flush rate; the estimate is especially uncertain during descaling.
 
 **Descaling suspected** is an experimental binary sensor: at least eight pump

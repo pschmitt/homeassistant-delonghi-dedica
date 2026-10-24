@@ -143,9 +143,15 @@ max_signature_start_seconds: 60.0
 # Brew/steam use cycle duration minus the idle confirmation tail; flush uses
 # observed pump time. Heater-on pump time cannot be measured from pump floor.
 tank_capacity_ml: 1000.0
-brew_water_ml_per_second: 2.0
+# 2026-10-24: 1000 mL fill -> 228 mL left after 491 s of brew dispense + 26 s
+# steam (estimated 996 mL at 2.0 mL/s) => (772 - 13) / 491 = 1.55 mL/s.
+# Default only: the "Brew water rate" number entity overrides it at runtime.
+brew_water_ml_per_second: 1.55
 flush_water_ml_per_second: 6.0
 steam_water_ml_per_second: 0.5
+# "Water low" turns on at/below this estimated tank level (default; the
+# "Low water threshold" number entity overrides it at runtime).
+low_water_threshold_ml: 150.0
 # Experimental: repeated pump bursts over several minutes, not a confirmed descale.
 descaling_window_seconds: 900.0
 descaling_min_span_seconds: 180.0

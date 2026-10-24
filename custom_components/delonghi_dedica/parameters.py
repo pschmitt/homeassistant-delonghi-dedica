@@ -22,7 +22,8 @@ _PATH = Path(__file__).parent / "parameters.yaml"
 # net used if the YAML can't be read).
 _FALLBACK: dict[str, float | int] = {
     "tank_capacity_ml": 1000.0,
-    "brew_water_ml_per_second": 2.0,
+    "brew_water_ml_per_second": 1.55,
+    "low_water_threshold_ml": 150.0,
     "flush_water_ml_per_second": 6.0,
     "steam_water_ml_per_second": 0.5,
     "descaling_window_seconds": 900.0,
