@@ -539,148 +539,149 @@ class DedicaCard extends DedicaBaseCard {
 
   _svg(m, tone, mini = false) {
     const pct = m.waterPct ?? 0;
-    const tankTop = 46;
-    const tankBottom = 246;
-    const waterY = tankBottom - pct * (tankBottom - tankTop - 6);
+    const tankTop = 104;
+    const tankBottom = 240;
+    const waterY = tankBottom - pct * (tankBottom - tankTop - 4);
     const brewing = m.state === "brewing";
     const leds = m.off ? "led" : tone === "heat" ? "led blink" : m.ready || brewing ? "led on" : "led dim";
     const cup = brewing || m.freshCup;
     // Coffee in the cup: rising while brewing, full after
+    const coffeeY = brewing ? 226 : 212;
     const coffee = cup
-      ? `<g clip-path="url(#cupInside)"><rect x="124" y="${brewing ? 214 : 206}" width="56" height="48" class="${
+      ? `<g clip-path="url(#cupInside)"><rect x="128" y="${coffeeY}" width="46" height="40" class="${
           brewing ? "coffee filling" : "coffee"
         }"/></g>
-         <ellipse cx="152" cy="${brewing ? 214 : 206}" rx="21" ry="3" class="${brewing ? "crema filling" : "crema"}"/>`
+         <ellipse cx="150" cy="${coffeeY}" rx="${brewing ? 13.5 : 14.8}" ry="2" class="${brewing ? "crema filling" : "crema"}"/>`
       : "";
     const stream = brewing
-      ? `<line x1="146" y1="158" x2="148" y2="212" class="stream"/>
-         <line x1="158" y1="158" x2="156" y2="212" class="stream" style="animation-delay:.3s"/>`
+      ? `<line x1="144" y1="182" x2="146.5" y2="222" class="stream"/>
+         <line x1="156" y1="182" x2="153.5" y2="222" class="stream" style="animation-delay:.3s"/>`
       : "";
     const steam =
       m.freshCup && !brewing
-        ? [-8, 0, 8]
+        ? [-6, 0, 6]
             .map(
               (dx, i) =>
-                `<path d="M${152 + dx},198 c-6,-8 6,-12 0,-22 c-5,-7 4,-11 0,-17" class="steam" style="animation-delay:${(
+                `<path d="M${150 + dx},204 c-5,-7 5,-10 0,-18 c-4,-6 3,-9 0,-14" class="steam" style="animation-delay:${(
                   i * 0.8
                 ).toFixed(1)}s"/>`
             )
             .join("")
         : "";
     const tankClass = m.waterLow ? "tank low" : m.water === undefined ? "tank unknown" : "tank";
+    // Single shot, double shot, steam
+    const icons = [
+      "M-2.8,-2 h5 v2.4 a2.5,2.5 0 0 1 -5,0z M2.2,-1.3 h0.9 a1.15,1.15 0 0 1 0,2.3 h-0.9",
+      "M-4.9,-1.8 h3.7 v2 a1.85,1.85 0 0 1 -3.7,0z M1.2,-1.8 h3.7 v2 a1.85,1.85 0 0 1 -3.7,0z",
+      "M-2.4,2.6 c-1.4,-1.8 1.4,-2.6 0,-5.2 M0,2.6 c-1.4,-1.8 1.4,-2.6 0,-5.2 M2.4,2.6 c-1.4,-1.8 1.4,-2.6 0,-5.2",
+    ];
     return `
-      <svg viewBox="${mini ? "30 10 260 270" : "0 0 320 290"}" role="img" aria-label="Espresso machine"
+      <svg viewBox="${mini ? "26 18 228 264" : "0 0 300 290"}" role="img" aria-label="Espresso machine"
            class="${m.off ? "machine off" : "machine"}">
         <defs>
-          <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#6f767f"/>
-            <stop offset="0.18" stop-color="#c9ced4"/>
-            <stop offset="0.45" stop-color="#eef1f4"/>
-            <stop offset="0.75" stop-color="#aab1b9"/>
-            <stop offset="1" stop-color="#5f656d"/>
-          </linearGradient>
-          <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#3a3f47"/>
-            <stop offset="1" stop-color="#16181c"/>
-          </linearGradient>
-          <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#7cc4ff" stop-opacity="0.85"/>
-            <stop offset="1" stop-color="#1f6fd1" stop-opacity="0.9"/>
-          </linearGradient>
-          <linearGradient id="ceramic" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#c9ccd1"/>
-            <stop offset="0.4" stop-color="#ffffff"/>
-            <stop offset="1" stop-color="#b9bdc3"/>
-          </linearGradient>
-          <clipPath id="tankClip"><rect x="232" y="${tankTop}" width="40" height="${tankBottom - tankTop}" rx="9"/></clipPath>
-          <clipPath id="cupInside"><path d="M131,206 h42 l-4,34 a8,8 0 0 1 -8,7 h-18 a8,8 0 0 1 -8,-7z"/></clipPath>
-          <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
-            <feGaussianBlur stdDeviation="2.2" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/>
-          </filter>
+          ${MATERIALS}
+          <clipPath id="tankClip"><rect x="204" y="${tankTop}" width="36" height="${tankBottom - tankTop}" rx="7"/></clipPath>
+          <clipPath id="cupInside"><path d="M135,209 h30 l-2.4,22.5 a6,6 0 0 1 -6,5 h-13.2 a6,6 0 0 1 -6,-5z"/></clipPath>
         </defs>
-        <ellipse cx="160" cy="276" rx="130" ry="8" class="floor"/>
+        <ellipse cx="150" cy="279" rx="104" ry="6" class="floor"/>
 
-        <!-- water tank, at the back (shows at the side) -->
+        <!-- water tank, at the back: shows to the right of the body -->
         <g class="${tankClass}" data-entity="${m.ids.tank_remaining || ""}">
-          <rect x="232" y="${tankTop}" width="40" height="${tankBottom - tankTop}" rx="9" class="tank-glass"/>
+          <rect x="204" y="${tankTop}" width="36" height="${tankBottom - tankTop}" rx="7" class="tank-glass"/>
           <g clip-path="url(#tankClip)">
-            <rect x="220" y="${waterY.toFixed(1)}" width="70" height="${tankBottom}" fill="url(#water)" class="water"/>
-            <path d="M212,${waterY.toFixed(1)} q8,-4 16,0 t16,0 t16,0 t16,0 t16,0 v6 h-80z" class="wave"/>
+            <rect x="196" y="${waterY.toFixed(1)}" width="50" height="${tankBottom}" fill="url(#water)" class="water"/>
+            <path d="M188,${waterY.toFixed(1)} q8,-3 16,0 t16,0 t16,0 t16,0 t16,0 v5 h-80z" class="wave"/>
           </g>
           ${[0.25, 0.5, 0.75]
             .map((f) => {
-              const y = tankBottom - f * (tankBottom - tankTop - 6);
-              return `<line x1="262" x2="272" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="tick"/>`;
+              const y = tankBottom - f * (tankBottom - tankTop - 4);
+              return `<line x1="233" x2="240" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="tick"/>`;
             })
             .join("")}
-          <rect x="232" y="${tankTop}" width="40" height="${tankBottom - tankTop}" rx="9" class="tank-edge"/>
-          <rect x="236" y="${tankTop - 8}" width="32" height="10" rx="4" class="tank-lid"/>
-          ${m.water === undefined ? `<text x="252" y="152" class="tank-q">?</text>` : ""}
+          <rect x="204" y="${tankTop}" width="36" height="${tankBottom - tankTop}" rx="7" class="tank-edge"/>
+          ${m.water === undefined ? `<text x="231" y="182" class="tank-q">?</text>` : ""}
         </g>
 
-        <g filter="url(#shadow)">
-          <!-- cup warmer tray -->
-          <rect x="62" y="20" width="176" height="14" rx="4" fill="url(#dark)"/>
-          ${Array.from({ length: 9 }, (_, i) => `<line x1="${76 + i * 18}" y1="24" x2="${84 + i * 18}" y2="30" class="grille"/>`).join("")}
-          <!-- body -->
-          <rect x="68" y="32" width="164" height="236" rx="10" fill="url(#steel)"/>
-          <rect x="68" y="32" width="164" height="236" rx="10" class="edge"/>
-        </g>
+        <!-- body column, in the shade of the head -->
+        <rect x="96" y="112" width="110" height="136" fill="url(#steelDim)"/>
+        <rect x="96" y="112" width="110" height="40" fill="url(#ao)"/>
 
-        <!-- control panel -->
+        <!-- base: black plinth, drip plate, rocker switch -->
+        <g filter="url(#soft)">
+          <rect x="62" y="244" width="176" height="32" rx="15" fill="url(#plastic)"/>
+        </g>
+        <rect x="62" y="244" width="176" height="32" rx="15" class="sheen-line"/>
+        <rect x="70" y="236" width="160" height="13" rx="6" fill="url(#chrome)"/>
+        <rect x="70" y="236" width="160" height="13" rx="6" fill="url(#topLight)"/>
+        <ellipse cx="96" cy="242.5" rx="11" ry="2.4" class="hole"/>
+        <ellipse cx="204" cy="242.5" rx="11" ry="2.4" class="hole"/>
+        <ellipse cx="117" cy="242.5" rx="4" ry="1.6" class="hole"/>
+        <g class="rocker"><rect x="213" y="255" width="12" height="13" rx="2.5"/><circle cx="219" cy="261.5" r="2.4"/></g>
+
+        <!-- steam wand, on the right -->
+        <rect x="209" y="116" width="14" height="14" rx="4" fill="url(#plastic)"/>
+        <rect x="214" y="129" width="4" height="13" fill="#1b1d20"/>
+        <rect x="210" y="141" width="12" height="66" rx="5" fill="url(#chrome)"/>
+        <rect x="210" y="199" width="12" height="4" fill="#000" opacity="0.22"/>
+
+        <!-- group head and portafilter, handle angled out to the left -->
+        <rect x="116" y="114" width="68" height="17" fill="url(#chrome)"/>
+        <rect x="112" y="130" width="76" height="14" rx="3" fill="url(#chrome)"/>
+        <rect x="112" y="130" width="76" height="14" rx="3" fill="url(#topLight)"/>
+        <path d="M120,144 h60 l-5,19 a6,6 0 0 1 -6,4 h-38 a6,6 0 0 1 -6,-4z" fill="url(#chrome)"/>
+        <rect x="140" y="166" width="20" height="9" rx="2" fill="url(#chromeDim)"/>
+        <rect x="141" y="174" width="6" height="8" rx="1.5" fill="url(#chromeDim)"/>
+        <rect x="153" y="174" width="6" height="8" rx="1.5" fill="url(#chromeDim)"/>
+        <g filter="url(#soft)">
+          <path d="M116,134 L50,156 a8.5,8.5 0 0 0 5,16 L118,150z" fill="url(#rubber)"/>
+          <circle cx="49" cy="164.5" r="10" fill="url(#chromeBall)"/>
+        </g>
+        ${stream}
+
+        <!-- head: cup warmer on top, the three buttons, the badge, steam knob -->
+        <g filter="url(#soft)">
+          <path d="M78,110 V64 C78,40 92,30 116,30 H184 C208,30 222,40 222,64 V110 a8,8 0 0 1 -8,8 H86 a8,8 0 0 1 -8,-8z" fill="url(#chrome)"/>
+        </g>
+        <path d="M78,110 V64 C78,40 92,30 116,30 H184 C208,30 222,40 222,64 V110 a8,8 0 0 1 -8,8 H86 a8,8 0 0 1 -8,-8z" fill="url(#headLight)"/>
+        <path d="M110,32.5 H190" class="grille-band"/>
+        ${Array.from({ length: 21 }, (_, i) => `<line x1="${110 + i * 4}" y1="31.2" x2="${110 + i * 4}" y2="34" class="grille"/>`).join("")}
+        <path d="M85,64 C85,44 97,36 116,36 H184 C203,36 215,44 215,64" class="highlight"/>
+        <line x1="80" y1="111" x2="220" y2="111" class="crease"/>
+        <rect x="220" y="73" width="12" height="13" rx="3" fill="url(#chromeDim)"/>
+        <circle cx="235" cy="79.5" r="6.5" fill="url(#chromeBall)"/>
         <g class="panel" data-entity="${m.ids.heated_up || ""}">
-          <rect x="84" y="46" width="132" height="40" rx="12" class="panel-glass"/>
-          ${[
-            [106, `<path d="M-4,-4 h8 v4 a4,4 0 0 1 -8,0z M4,-2 h2 a1.6,1.6 0 0 1 0,3.2 h-2" class="icon"/>`],
-            [134, `<path d="M-8,-4 h6 v4 a3,3 0 0 1 -6,0z M2,-4 h6 v4 a3,3 0 0 1 -6,0z" class="icon"/>`],
-            [162, `<path d="M-4,4 c-2,-3 2,-4 0,-8 M0,4 c-2,-3 2,-4 0,-8 M4,4 c-2,-3 2,-4 0,-8" class="icon"/>`],
-            [194, `<path d="M-3.2,-3.6 a5,5 0 1 0 6.4,0 M0,-6 v5" class="icon"/>`],
-          ]
+          ${icons
             .map(
-              ([x, icon], i) => `
-            <g transform="translate(${x} 66)">
-              <circle r="12" class="btn"/>
-              <circle r="12" class="${leds}" style="animation-delay:${(i * 0.15).toFixed(2)}s" filter="url(#glow)"/>
-              ${icon}
+              (icon, i) => `
+            <g transform="translate(${120 + i * 30} 56)">
+              <circle r="9.4" fill="url(#chromeBall)"/>
+              <circle r="7" fill="url(#recess)"/>
+              <circle r="7.6" class="${leds}" style="animation-delay:${(i * 0.15).toFixed(2)}s" filter="url(#glow)"/>
+              <path d="${icon}" class="icon"/>
             </g>`
             )
             .join("")}
           ${
             m.descaleDue || m.descaling
-              ? `<circle cx="210" cy="52" r="3" class="led-descale" filter="url(#glow)"/>`
+              ? `<circle cx="203" cy="56" r="2.2" class="led-descale" filter="url(#glow)"/>`
               : ""
           }
         </g>
-        ${mini ? "" : `<text x="150" y="106" class="brand">D E D I C A</text>`}
+        ${
+          mini
+            ? ""
+            : `<ellipse cx="150" cy="88" rx="31" ry="9.5" fill="url(#recess)" stroke="url(#chrome)" stroke-width="1.6"/>
+               <text x="150" y="91.3" class="badge-text">De'Longhi</text>`
+        }
 
-        <!-- group head + portafilter -->
-        <rect x="116" y="116" width="72" height="16" rx="5" fill="url(#dark)"/>
-        <path d="M120,132 h64 l-6,18 a6,6 0 0 1 -6,4 h-40 a6,6 0 0 1 -6,-4z" fill="url(#steel)" class="edge"/>
-        <path d="M180,136 L268,150 a7,7 0 0 1 -2,13 L178,150z" class="handle"/>
-        <rect x="142" y="152" width="8" height="7" rx="2" fill="#555b63"/>
-        <rect x="154" y="152" width="8" height="7" rx="2" fill="#555b63"/>
-        ${stream}
-
-        <!-- steam wand -->
-        <path d="M70,112 q-14,4 -16,24 l-6,74" class="wand"/>
-        <circle cx="48" cy="212" r="3" fill="#8b9199"/>
-
-        <!-- cup -->
+        <!-- cup on the drip plate -->
         <g class="cup ${cup ? "" : "empty"}" data-entity="${m.ids.last_brew_at || ""}">
-          <path d="M173,214 h6 a9,9 0 0 1 0,18 h-6" class="cup-handle"/>
-          <path d="M128,204 h48 l-4,37 a10,10 0 0 1 -10,9 h-20 a10,10 0 0 1 -10,-9z" fill="url(#ceramic)"/>
+          <path d="M166,214 h4 a7,7 0 0 1 0,14 h-5.5" class="cup-handle"/>
+          <path d="M133,208 h34 l-2.6,24 a7,7 0 0 1 -7,6 h-14.8 a7,7 0 0 1 -7,-6z" fill="url(#ceramic)"/>
           ${coffee}
-          <ellipse cx="152" cy="204" rx="24" ry="3.5" class="cup-rim"/>
+          <ellipse cx="150" cy="208" rx="17" ry="2.4" class="cup-rim"/>
         </g>
         <g class="steamgroup">${steam}</g>
-
-        <!-- drip tray -->
-        <rect x="76" y="250" width="148" height="18" rx="5" fill="url(#dark)"/>
-        ${Array.from({ length: 7 }, (_, i) => `<rect x="${88 + i * 18}" y="254" width="12" height="3" rx="1.5" class="slot"/>`).join("")}
       </svg>`;
   }
 }
@@ -792,108 +793,198 @@ class GrinderCard extends DedicaBaseCard {
 
   _svg(m, mini = false) {
     const pct = m.beansPct ?? 0;
-    // Hopper: a truncated cone, wide at the top
-    const top = 26;
-    const bottom = 124;
-    const beanY = bottom - pct * (bottom - top - 8);
+    const top = 36;
+    const bottom = 118;
+    const beanY = bottom - pct * (bottom - top - 6);
     const showGrounds = m.grinding || m.fresh;
     const grounds = m.grinding
       ? Array.from({ length: 9 }, (_, i) => {
-          const x = 154 + ((i * 37) % 13);
-          return `<circle cx="${x}" cy="226" r="${(1.2 + (i % 3) * 0.5).toFixed(1)}" class="ground" style="animation-delay:${(i * 0.13).toFixed(2)}s"/>`;
+          const x = 155 + ((i * 37) % 11);
+          return `<circle cx="${x}" cy="202" r="${(0.9 + (i % 3) * 0.45).toFixed(1)}" class="ground" style="animation-delay:${(i * 0.13).toFixed(2)}s"/>`;
         }).join("")
       : "";
     const hopperClass = m.low ? "hopper low" : m.beans === undefined ? "hopper unknown" : "hopper";
-    const dose = m.lastDose ? `${Math.round(m.lastDose)}g` : "--";
+    const dose = m.lastDose ? `${Math.round(m.lastDose)} g` : "-- g";
+    const hopper = `M106,${top} h108 l-12,${bottom - top} h-84z`;
     return `
-      <svg viewBox="${mini ? "70 4 180 276" : "0 0 320 290"}" role="img" aria-label="Coffee grinder"
+      <svg viewBox="${mini ? "52 6 216 276" : "0 0 320 290"}" role="img" aria-label="Coffee grinder"
            class="grinder ${m.grinding ? "running" : ""}">
         <defs>
-          <linearGradient id="gsteel" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#6f767f"/>
-            <stop offset="0.2" stop-color="#cfd4da"/>
-            <stop offset="0.5" stop-color="#f1f3f5"/>
-            <stop offset="0.8" stop-color="#a5acb4"/>
-            <stop offset="1" stop-color="#5c626a"/>
-          </linearGradient>
-          <linearGradient id="gdark" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#3a3f47"/>
-            <stop offset="1" stop-color="#15171b"/>
-          </linearGradient>
-          <linearGradient id="smoke" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#ffffff" stop-opacity="0.05"/>
-            <stop offset="0.3" stop-color="#ffffff" stop-opacity="0.22"/>
-            <stop offset="0.38" stop-color="#ffffff" stop-opacity="0.04"/>
-            <stop offset="1" stop-color="#ffffff" stop-opacity="0.08"/>
-          </linearGradient>
-          <pattern id="beans" width="18" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)">
-            <rect width="18" height="13" fill="#3b2314"/>
-            <g class="bean"><ellipse cx="5" cy="4" rx="4.6" ry="3.2" transform="rotate(25 5 4)"/><path d="M2.4,2.6 q2.6,0.6 5.2,2.8" class="seam"/></g>
-            <g class="bean"><ellipse cx="13.5" cy="9.5" rx="4.6" ry="3.2" transform="rotate(-30 13.5 9.5)"/><path d="M11,11 q2.6,-0.6 5,-3" class="seam"/></g>
-            <g class="bean"><ellipse cx="14" cy="2" rx="3.6" ry="2.6" transform="rotate(70 14 2)"/></g>
-            <g class="bean"><ellipse cx="4" cy="11.5" rx="3.6" ry="2.6" transform="rotate(-60 4 11.5)"/></g>
+          ${MATERIALS}
+          <pattern id="beans" width="16" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)">
+            <rect width="16" height="12" fill="#2a170c"/>
+            <g class="bean"><ellipse cx="4.5" cy="3.6" rx="4" ry="2.8" transform="rotate(25 4.5 3.6)"/><path d="M2.2,2.4 q2.3,0.5 4.6,2.5" class="seam"/></g>
+            <g class="bean"><ellipse cx="12" cy="8.8" rx="4" ry="2.8" transform="rotate(-30 12 8.8)"/><path d="M9.8,10.2 q2.3,-0.5 4.4,-2.7" class="seam"/></g>
+            <g class="bean"><ellipse cx="12.6" cy="1.8" rx="3.2" ry="2.3" transform="rotate(70 12.6 1.8)"/></g>
+            <g class="bean"><ellipse cx="3.6" cy="10.4" rx="3.2" ry="2.3" transform="rotate(-60 3.6 10.4)"/></g>
           </pattern>
-          <clipPath id="hopperClip"><path d="M98,${top} h124 l-26,${bottom - top} h-72z"/></clipPath>
-          <clipPath id="basketClip"><path d="M134,236 h52 l-4,14 a6,6 0 0 1 -6,4 h-32 a6,6 0 0 1 -6,-4z"/></clipPath>
-          <filter id="gshadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity="0.45"/>
-          </filter>
-          <filter id="lcd" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="1.2" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
+          <linearGradient id="tint" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#2a2420" stop-opacity="0.55"/>
+            <stop offset="0.18" stop-color="#4a3a30" stop-opacity="0.25"/>
+            <stop offset="0.5" stop-color="#4a3a30" stop-opacity="0.12"/>
+            <stop offset="1" stop-color="#1d1916" stop-opacity="0.55"/>
+          </linearGradient>
+          <linearGradient id="cavity" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#050506"/>
+            <stop offset="0.25" stop-color="#17191c"/>
+            <stop offset="1" stop-color="#26292e"/>
+          </linearGradient>
+          <clipPath id="hopperClip"><path d="${hopper}"/></clipPath>
+          <clipPath id="basketClip"><path d="M136,217 h48 l-3.6,13.5 a5,5 0 0 1 -5,3.5 h-30.8 a5,5 0 0 1 -5,-3.5z"/></clipPath>
         </defs>
-        <ellipse cx="160" cy="278" rx="90" ry="7" class="floor"/>
+        <ellipse cx="160" cy="279" rx="72" ry="6" class="floor"/>
 
-        <!-- hopper with beans -->
+        <!-- bean hopper: tinted, under a smoked lid -->
         <g class="${hopperClass}" data-entity="${m.ids.grinder_beans_remaining || ""}">
           <g clip-path="url(#hopperClip)">
-            <rect x="90" y="${top}" width="140" height="${bottom - top}" class="hopper-glass"/>
+            <rect x="100" y="${top}" width="120" height="${bottom - top}" class="hopper-glass"/>
             <g class="beans-fill">
-              <rect x="90" y="${beanY.toFixed(1)}" width="140" height="${bottom}" fill="url(#beans)"/>
-              <path d="M90,${beanY.toFixed(1)} q10,-5 20,0 t20,0 t20,0 t20,0 t20,0 t20,0 t20,0 v4 h-140z" fill="url(#beans)"/>
+              <rect x="100" y="${beanY.toFixed(1)}" width="120" height="${bottom}" fill="url(#beans)"/>
+              <path d="M96,${beanY.toFixed(1)} q8,-4 16,0 t16,0 t16,0 t16,0 t16,0 t16,0 t16,0 t16,0 v4 h-128z" fill="url(#beans)"/>
             </g>
+            <rect x="100" y="${top}" width="120" height="${bottom - top}" fill="url(#tint)"/>
           </g>
-          <path d="M98,${top} h124 l-26,${bottom - top} h-72z" fill="url(#smoke)" class="hopper-edge"/>
+          <path d="${hopper}" class="hopper-edge"/>
+          <path d="M114,${top + 6} h5 l-8.6,${bottom - top - 12} h-3.2z" class="glint"/>
           ${m.beans === undefined ? `<text x="160" y="86" class="tank-q">?</text>` : ""}
-          <!-- lid -->
-          <rect x="92" y="${top - 12}" width="136" height="14" rx="6" fill="url(#gdark)"/>
-          <rect x="146" y="${top - 18}" width="28" height="7" rx="3" fill="#2a2e34"/>
+          <g filter="url(#soft)">
+            <rect x="101" y="${top - 16}" width="118" height="18" rx="8" fill="url(#smokeLid)"/>
+          </g>
+          <rect x="101" y="${top - 16}" width="118" height="18" rx="8" fill="url(#topLight)"/>
+          <rect x="146" y="${top - 22}" width="28" height="8" rx="4" fill="url(#plastic)"/>
         </g>
 
-        <g class="body" filter="url(#gshadow)">
-          <rect x="120" y="${bottom}" width="80" height="12" rx="3" fill="url(#gdark)"/>
-          <path d="M112,${bottom + 10} h96 a8,8 0 0 1 8,8 v128 a8,8 0 0 1 -8,8 h-96 a8,8 0 0 1 -8,-8 v-128 a8,8 0 0 1 8,-8z" fill="url(#gsteel)"/>
+        <g class="body">
+          <!-- grind setting ring -->
+          <rect x="114" y="116" width="92" height="15" rx="4" fill="url(#chrome)"/>
+          ${Array.from({ length: 13 }, (_, i) => `<line x1="${124 + i * 6}" y1="119.5" x2="${124 + i * 6}" y2="${i % 4 === 0 ? 125 : 123}" class="ring-tick"/>`).join("")}
+          <path d="M157,131 h6 l-3,-4z" class="ring-mark"/>
+          <!-- stainless body -->
+          <g filter="url(#soft)">
+            <path d="M118,130 h84 a8,8 0 0 1 8,8 v120 a10,10 0 0 1 -10,10 h-80 a10,10 0 0 1 -10,-10 v-120 a8,8 0 0 1 8,-8z" fill="url(#chrome)"/>
+          </g>
+          <path d="M118,130 h84 a8,8 0 0 1 8,8 v120 a10,10 0 0 1 -10,10 h-80 a10,10 0 0 1 -10,-10 v-120 a8,8 0 0 1 8,-8z" fill="url(#headLight)"/>
+          <!-- control panel: display, -/+ and start -->
+          <g data-entity="${m.ids.grinder_last_beans || ""}" class="controls">
+            <rect x="124" y="140" width="72" height="38" rx="9" fill="url(#gloss)"/>
+            <rect x="140" y="145" width="40" height="15" rx="3" class="lcd-bg"/>
+            <text x="160" y="155.8" class="lcd ${m.grinding ? "on" : ""}" filter="url(#glow)">${m.grinding ? "• • •" : dose}</text>
+            <circle cx="134" cy="170" r="3.6" class="key"/><path d="M132.4,170 h3.2" class="key-sign"/>
+            <circle cx="186" cy="170" r="3.6" class="key"/><path d="M184.4,170 h3.2 M186,168.4 v3.2" class="key-sign"/>
+            <rect x="150" y="166" width="20" height="8" rx="4" class="key ${m.grinding ? "start on" : "start"}"/>
+          </g>
+          <!-- dispensing recess: spout, holder fork, basket -->
+          <rect x="126" y="184" width="68" height="70" rx="10" fill="url(#cavity)"/>
+          <rect x="126" y="184" width="68" height="70" rx="10" class="recess-edge"/>
+          <rect x="152" y="184" width="16" height="13" rx="3" fill="url(#chromeDim)"/>
         </g>
-        <!-- dial and display -->
-        <g data-entity="${m.ids.grinder_last_beans || ""}" class="controls">
-          <circle cx="160" cy="164" r="17" fill="url(#gdark)"/>
-          <circle cx="160" cy="164" r="17" class="dial-ring"/>
-          <line x1="160" y1="164" x2="160" y2="151" class="dial-mark"/>
-          <rect x="136" y="190" width="48" height="18" rx="4" class="lcd-bg"/>
-          <text x="160" y="203.5" class="lcd ${m.grinding ? "on" : ""}" filter="url(#lcd)">${m.grinding ? "≡≡≡" : dose}</text>
-        </g>
-        ${mini ? "" : `<text x="160" y="146" class="brand">D E D I C A</text>`}
-
-        <!-- spout, holder fork and basket -->
-        <rect x="150" y="214" width="20" height="10" rx="2" fill="url(#gdark)"/>
-        <path d="M124,232 h16 M180,232 h16" class="fork"/>
+        <path d="M131,213 h15 M174,213 h15" class="fork"/>
         <g class="grounds">${grounds}</g>
         <g class="basket" data-entity="${m.ids.grinder_last_run || ""}">
-          <path d="M130,234 h60 l-5,18 a7,7 0 0 1 -7,5 h-36 a7,7 0 0 1 -7,-5z" fill="url(#gsteel)"/>
+          <path d="M134,216 h52 l-4,15 a6,6 0 0 1 -6,4 h-32 a6,6 0 0 1 -6,-4z" fill="url(#chrome)"/>
           ${
             showGrounds
-              ? `<g clip-path="url(#basketClip)"><rect x="128" y="${m.grinding ? 244 : 236}" width="64" height="30" class="${
+              ? `<g clip-path="url(#basketClip)"><rect x="130" y="${m.grinding ? 226 : 217}" width="60" height="20" class="${
                   m.grinding ? "pile growing" : "pile"
                 }"/></g>`
               : ""
           }
-          <path d="M190,240 L252,252 a6,6 0 0 1 -2,11 L188,252z" class="handle"/>
+          <g filter="url(#soft)">
+            <path d="M185,219 L240,229 a6.5,6.5 0 0 1 -2,12.5 L183,231z" fill="url(#rubber)"/>
+            <circle cx="241" cy="235.5" r="7.5" fill="url(#chromeBall)"/>
+          </g>
         </g>
-        <rect x="100" y="270" width="120" height="8" rx="3" fill="url(#gdark)"/>
+        <rect x="106" y="264" width="108" height="13" rx="6" fill="url(#plastic)"/>
       </svg>`;
   }
 }
+
+// Shared materials: brushed steel, chrome, black plastic, soft shadows
+const MATERIALS = `
+  <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#5b6168"/>
+    <stop offset="0.07" stop-color="#9aa1a9"/>
+    <stop offset="0.2" stop-color="#e4e8eb"/>
+    <stop offset="0.34" stop-color="#b3bac1"/>
+    <stop offset="0.52" stop-color="#f3f5f7"/>
+    <stop offset="0.72" stop-color="#a7aeb6"/>
+    <stop offset="0.9" stop-color="#cdd2d7"/>
+    <stop offset="1" stop-color="#686e76"/>
+  </linearGradient>
+  <linearGradient id="chromeDim" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#4c5157"/>
+    <stop offset="0.35" stop-color="#b9bfc5"/>
+    <stop offset="0.6" stop-color="#e6e9ec"/>
+    <stop offset="1" stop-color="#5a5f66"/>
+  </linearGradient>
+  <linearGradient id="steelDim" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#4f545b"/>
+    <stop offset="0.2" stop-color="#8f969e"/>
+    <stop offset="0.5" stop-color="#c3c9ce"/>
+    <stop offset="0.8" stop-color="#8f969e"/>
+    <stop offset="1" stop-color="#4f545b"/>
+  </linearGradient>
+  <radialGradient id="chromeBall" cx="0.35" cy="0.3" r="0.75">
+    <stop offset="0" stop-color="#ffffff"/>
+    <stop offset="0.35" stop-color="#cfd4d9"/>
+    <stop offset="0.75" stop-color="#7b8189"/>
+    <stop offset="1" stop-color="#4a4f55"/>
+  </radialGradient>
+  <linearGradient id="headLight" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.35"/>
+    <stop offset="0.22" stop-color="#fff" stop-opacity="0"/>
+    <stop offset="0.78" stop-color="#000" stop-opacity="0"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0.3"/>
+  </linearGradient>
+  <linearGradient id="topLight" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.4"/>
+    <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0.25"/>
+  </linearGradient>
+  <linearGradient id="ao" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#000" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="plastic" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3b3e43"/>
+    <stop offset="0.35" stop-color="#1d1f22"/>
+    <stop offset="1" stop-color="#0b0c0d"/>
+  </linearGradient>
+  <linearGradient id="smokeLid" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#4a4038"/>
+    <stop offset="1" stop-color="#1a1613"/>
+  </linearGradient>
+  <linearGradient id="rubber" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#4a4e54"/>
+    <stop offset="0.3" stop-color="#1c1e21"/>
+    <stop offset="1" stop-color="#060607"/>
+  </linearGradient>
+  <radialGradient id="recess" cx="0.5" cy="0.35" r="0.7">
+    <stop offset="0" stop-color="#2c3036"/>
+    <stop offset="1" stop-color="#0a0b0d"/>
+  </radialGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3a3e44"/>
+    <stop offset="0.12" stop-color="#16181b"/>
+    <stop offset="1" stop-color="#0b0c0e"/>
+  </linearGradient>
+  <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8fd0ff" stop-opacity="0.7"/>
+    <stop offset="1" stop-color="#2b78d6" stop-opacity="0.8"/>
+  </linearGradient>
+  <linearGradient id="ceramic" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#b9bdc3"/>
+    <stop offset="0.35" stop-color="#ffffff"/>
+    <stop offset="0.7" stop-color="#eef0f2"/>
+    <stop offset="1" stop-color="#a9aeb5"/>
+  </linearGradient>
+  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+    <feGaussianBlur stdDeviation="1.6" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="soft" x="-20%" y="-20%" width="140%" height="150%">
+    <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#000" flood-opacity="0.5"/>
+  </filter>`;
 
 const STYLE = `
   :host { display: block; }
@@ -946,76 +1037,81 @@ const STYLE = `
   .stat.danger .value { color: #ff5252; }
 
   /* scene parts */
-  .floor { fill: #000; opacity: 0.35; }
-  .edge { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 1; }
-  .grille { stroke: #555b63; stroke-width: 2; stroke-linecap: round; }
-  .slot { fill: #0b0c0e; }
-  .brand { fill: rgba(40, 44, 50, 0.55); font: 700 8px sans-serif; text-anchor: middle; letter-spacing: 1px; }
-  .handle { fill: #1d1f23; stroke: #34383f; stroke-width: 1; }
-  .wand { fill: none; stroke: #9aa1a9; stroke-width: 5; stroke-linecap: round; }
-  .panel-glass { fill: #121418; stroke: rgba(255, 255, 255, 0.12); }
-  .btn { fill: #22252b; stroke: rgba(255, 255, 255, 0.15); }
-  .icon { fill: none; stroke: #d6dadf; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
-  .led { fill: none; stroke: transparent; stroke-width: 2.2; }
-  .led.dim { stroke: rgba(255, 255, 255, 0.12); }
-  .led.on { stroke: #f4f7fb; }
-  .led.blink { stroke: #f4f7fb; animation: blink 1.1s ease-in-out infinite; }
+  .floor { fill: #000; opacity: 0.45; filter: blur(3px); }
+  .sheen-line { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; }
+  .highlight { fill: none; stroke: rgba(255, 255, 255, 0.6); stroke-width: 1; }
+  .crease { stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; }
+  .grille-band { stroke: #3a3f46; stroke-width: 3.2; stroke-linecap: round; }
+  .grille { stroke: #9aa1a9; stroke-width: 0.8; }
+  .hole { fill: #0b0c0e; stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.6; }
+  .rocker rect { fill: #121315; stroke: rgba(255, 255, 255, 0.18); stroke-width: 0.8; }
+  .rocker circle { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.9; }
+  .badge-text { fill: #eef1f4; font: italic 700 9px Georgia, "Times New Roman", serif; text-anchor: middle; letter-spacing: 0.2px; }
+  .icon { fill: none; stroke: #e8ebee; stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; }
+  .led { fill: none; stroke: transparent; stroke-width: 1.4; }
+  .led.dim { stroke: rgba(255, 255, 255, 0.08); }
+  .led.on { stroke: #ffffff; }
+  .led.blink { stroke: #ffffff; animation: blink 1.1s ease-in-out infinite; }
   @keyframes blink { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
   .led-descale { fill: #ff9a3c; animation: blink 1.4s ease-in-out infinite; }
-  .machine.off .panel, .machine.off .cup { opacity: 0.6; }
-  .tank-glass { fill: rgba(170, 210, 255, 0.08); }
-  .tank-edge { fill: none; stroke: rgba(190, 220, 255, 0.45); stroke-width: 1.5; }
-  .tank-lid { fill: #2a2e34; }
-  .tick { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; }
-  .wave { fill: #9ed3ff; opacity: 0.55; animation: wave 3.5s linear infinite; }
+  .machine.off .panel .icon { opacity: 0.45; }
+  .tank-glass { fill: rgba(170, 210, 255, 0.07); }
+  .tank-edge { fill: none; stroke: rgba(200, 225, 255, 0.4); stroke-width: 1.2; }
+  .tick { stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.8; }
+  .wave { fill: #b5ddff; opacity: 0.45; animation: wave 3.5s linear infinite; }
   @keyframes wave { from { transform: translateX(0); } to { transform: translateX(-32px); } }
   .tank.low .tank-edge { stroke: #ff5252; animation: blink 1.6s ease-in-out infinite; }
   .tank.low .water { filter: hue-rotate(150deg) saturate(1.4); }
   .tank.unknown .water, .tank.unknown .wave { display: none; }
-  .tank-q { fill: rgba(255, 255, 255, 0.5); font: 700 20px sans-serif; text-anchor: middle; }
+  .tank-q { fill: rgba(255, 255, 255, 0.5); font: 700 18px sans-serif; text-anchor: middle; }
   .tank, .panel, .cup, .hopper, .controls, .basket { cursor: pointer; }
-  .cup-handle { fill: none; stroke: #e2e5e9; stroke-width: 4; }
-  .cup-rim { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 1.2; }
-  .cup.empty { opacity: 0.85; }
-  .coffee { fill: #3b2012; }
-  .crema { fill: #b77a45; }
-  .coffee.filling, .crema.filling { animation: fill 18s ease-out forwards; }
-  @keyframes fill { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+  .cup-handle { fill: none; stroke: #e4e7ea; stroke-width: 3.2; }
+  .cup-rim { fill: rgba(0, 0, 0, 0.18); stroke: rgba(255, 255, 255, 0.95); stroke-width: 1; }
+  .coffee { fill: #2e170b; }
+  .crema { fill: #a8703f; }
+  .coffee.filling, .crema.filling { animation: rise 18s ease-out forwards; }
+  @keyframes rise { from { transform: translateY(0); } to { transform: translateY(-14px); } }
   .stream {
-    stroke: #6b3a1e; stroke-width: 2.4; stroke-linecap: round;
-    stroke-dasharray: 5 4; animation: pour 0.5s linear infinite;
+    stroke: #5a2f17; stroke-width: 1.8; stroke-linecap: round;
+    stroke-dasharray: 5 3; animation: pour 0.45s linear infinite;
   }
-  @keyframes pour { to { stroke-dashoffset: -9; } }
+  @keyframes pour { to { stroke-dashoffset: -8; } }
   .steam {
-    fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 2.5; stroke-linecap: round;
+    fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 2; stroke-linecap: round;
     opacity: 0; animation: steam 2.6s ease-out infinite; pointer-events: none;
   }
   @keyframes steam {
     0% { opacity: 0; transform: translateY(4px); }
-    30% { opacity: 0.7; }
-    100% { opacity: 0; transform: translateY(-22px); }
+    30% { opacity: 0.6; }
+    100% { opacity: 0; transform: translateY(-20px); }
   }
 
-  .hopper-glass { fill: rgba(200, 210, 225, 0.06); }
-  .hopper-edge { stroke: rgba(220, 230, 245, 0.45); stroke-width: 1.5; }
-  .bean ellipse { fill: #6b3f22; stroke: #2a160b; stroke-width: 0.6; }
-  .bean .seam { fill: none; stroke: #2a160b; stroke-width: 0.9; stroke-linecap: round; }
-  .hopper.low .hopper-edge { stroke: #ff5252; animation: blink 1.6s ease-in-out infinite; }
+  .hopper-glass { fill: rgba(200, 190, 180, 0.05); }
+  .hopper-edge { fill: none; stroke: rgba(230, 220, 210, 0.35); stroke-width: 1.2; }
+  .glint { fill: rgba(255, 255, 255, 0.16); }
+  .bean ellipse { fill: #5e351b; stroke: #1f1007; stroke-width: 0.5; }
+  .bean .seam { fill: none; stroke: #1f1007; stroke-width: 0.8; stroke-linecap: round; }
+  .hopper.low .hopper-edge { stroke: #ff5252; stroke-width: 1.6; animation: blink 1.6s ease-in-out infinite; }
   .hopper.unknown .beans-fill { display: none; }
   .grinder.running .beans-fill { animation: jitter 0.18s linear infinite; }
-  .grinder.running .body, .grinder.running .controls { animation: shake 0.12s linear infinite; }
-  @keyframes jitter { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0.6px, 0.8px); } }
-  @keyframes shake { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(0.7px); } }
-  .dial-ring { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 1.5; }
-  .dial-mark { stroke: #ff9a3c; stroke-width: 2.5; stroke-linecap: round; }
-  .lcd-bg { fill: #0b0d10; stroke: rgba(255, 255, 255, 0.1); }
-  .lcd { fill: #7fd1ff; font: 700 11px monospace; text-anchor: middle; opacity: 0.75; }
-  .lcd.on { fill: #ffb36b; opacity: 1; }
-  .fork { stroke: #2a2e34; stroke-width: 5; stroke-linecap: round; }
-  .ground { fill: #4a2a16; animation: fall 0.7s linear infinite; }
+  .grinder.running .body { animation: shake 0.12s linear infinite; }
+  @keyframes jitter { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0.5px, 0.7px); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(0.5px); } }
+  .ring-tick { stroke: rgba(30, 33, 37, 0.7); stroke-width: 0.8; }
+  .ring-mark { fill: #ff9a3c; }
+  .lcd-bg { fill: #061018; stroke: rgba(255, 255, 255, 0.08); }
+  .lcd { fill: #8fd6ff; font: 600 8.5px ui-monospace, monospace; text-anchor: middle; opacity: 0.85; }
+  .lcd.on { fill: #ffbe7a; opacity: 1; }
+  .key { fill: #22252a; stroke: rgba(255, 255, 255, 0.2); stroke-width: 0.6; }
+  .key.start.on { fill: #ff9a3c; stroke: #ffbe7a; }
+  .key-sign { stroke: #cfd4d9; stroke-width: 0.8; stroke-linecap: round; }
+  .recess-edge { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-width: 1; }
+  .fork { stroke: #6b7179; stroke-width: 3.5; stroke-linecap: round; }
+  .ground { fill: #3e2312; animation: fall 0.6s linear infinite; }
   @keyframes fall { from { transform: translateY(0); opacity: 1; } to { transform: translateY(16px); opacity: 0.2; } }
-  .pile { fill: #4a2a16; }
-  .pile.growing { animation: fill 10s ease-out forwards; }
+  .pile { fill: #3e2312; }
+  .pile.growing { animation: heap 10s ease-out forwards; }
+  @keyframes heap { from { transform: translateY(0); } to { transform: translateY(-8px); } }
 
   /* compact */
   ha-card.compact { padding: 10px 14px; height: 100%; box-sizing: border-box; }
