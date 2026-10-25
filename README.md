@@ -276,8 +276,8 @@ panel LEDs (steady when heated up, blinking while heating), the coffee stream
 and a filling cup while brewing, a steaming cup for a while after, the water
 tank at its estimated level (red when low), an orange LED when a descale is
 due. Grinder: the clear hopper filled to the bean level (red edge when low),
-the dose knob pointing at the last dose, the buttons lit, the grinder shaking
-and grounds falling into the jar while grinding.
+the buttons lit, the grinder shaking and grounds falling into the container
+while grinding.
 Under the drawing: today, total, water / beans left, last brew / grind.
 
 ![Espresso machine card](docs/images/card-machine.png)

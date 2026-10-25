@@ -802,14 +802,14 @@ class GrinderCard extends DedicaBaseCard {
     const showGrounds = m.grinding || m.fresh;
     const grounds = m.grinding
       ? Array.from({ length: 10 }, (_, i) => {
-          const x = 143 + ((i * 37) % 9);
+          const x = 155 + ((i * 37) % 9);
           return `<circle cx="${x}" cy="196" r="${(0.9 + (i % 3) * 0.45).toFixed(1)}" class="ground" style="animation-delay:${(i * 0.12).toFixed(2)}s"/>`;
         }).join("")
       : "";
     const hopperClass = m.low ? "hopper low" : m.beans === undefined ? "hopper unknown" : "hopper";
-    const hopper = `M114,${top} h92 v${bottom - top - 10} a10,10 0 0 1 -10,10 h-72 a10,10 0 0 1 -10,-10z`;
-    const head = "M96,176 V136 C96,120 106,112 122,112 H198 C214,112 224,120 224,136 V176z";
-    const jar = "M108,196 h78 v44 a8,8 0 0 1 -8,8 h-62 a8,8 0 0 1 -8,-8z";
+    const hopper = `M120,${top} h80 v${bottom - top - 10} a10,10 0 0 1 -10,10 h-60 a10,10 0 0 1 -10,-10z`;
+    const head = "M110,176 V136 C110,121 118,112 132,112 H188 C202,112 210,121 210,136 V176z";
+    const jar = "M120,196 h60 v44 a8,8 0 0 1 -8,8 h-44 a8,8 0 0 1 -8,-8z";
     return `
       <svg viewBox="${mini ? "64 8 192 272" : "0 0 320 290"}" role="img" aria-label="Coffee grinder"
            class="grinder ${m.grinding ? "running" : ""}">
@@ -841,84 +841,77 @@ class GrinderCard extends DedicaBaseCard {
           <clipPath id="hopperClip"><path d="${hopper}"/></clipPath>
           <clipPath id="jarClip"><path d="${jar}"/></clipPath>
         </defs>
-        <ellipse cx="160" cy="279" rx="82" ry="6" class="floor"/>
+        <ellipse cx="160" cy="279" rx="66" ry="6" class="floor"/>
 
         <!-- bean hopper: clear jar on a black neck, black lid -->
-        <rect x="124" y="98" width="72" height="18" rx="3" fill="url(#plastic)"/>
+        <rect x="132" y="98" width="56" height="18" rx="3" fill="url(#plastic)"/>
         <g class="${hopperClass}" data-entity="${m.ids.grinder_beans_remaining || ""}">
           <g clip-path="url(#hopperClip)">
-            <rect x="110" y="${top}" width="100" height="${bottom - top}" class="hopper-glass"/>
+            <rect x="116" y="${top}" width="88" height="${bottom - top}" class="hopper-glass"/>
             <g class="beans-fill">
-              <rect x="110" y="${beanY.toFixed(1)}" width="100" height="${bottom}" fill="url(#beans)"/>
-              <path d="M104,${beanY.toFixed(1)} q8,-4 16,0 t16,0 t16,0 t16,0 t16,0 t16,0 t16,0 v4 h-112z" fill="url(#beans)"/>
+              <rect x="116" y="${beanY.toFixed(1)}" width="88" height="${bottom}" fill="url(#beans)"/>
+              <path d="M110,${beanY.toFixed(1)} q8,-4 16,0 t16,0 t16,0 t16,0 t16,0 t16,0 v4 h-96z" fill="url(#beans)"/>
             </g>
-            <rect x="110" y="${top}" width="100" height="${bottom - top}" fill="url(#clear)"/>
+            <rect x="116" y="${top}" width="88" height="${bottom - top}" fill="url(#clear)"/>
           </g>
           <path d="${hopper}" class="hopper-edge"/>
-          <rect x="119" y="${top + 6}" width="3.5" height="${bottom - top - 18}" rx="1.7" class="glint"/>
+          <rect x="125" y="${top + 6}" width="3.2" height="${bottom - top - 18}" rx="1.6" class="glint"/>
           ${m.beans === undefined ? `<text x="160" y="74" class="tank-q">?</text>` : ""}
           <g filter="url(#soft)">
-            <rect x="109" y="${top - 13}" width="102" height="17" rx="8" fill="url(#plastic)"/>
+            <rect x="116" y="${top - 13}" width="88" height="17" rx="8" fill="url(#plastic)"/>
           </g>
-          <rect x="109" y="${top - 13}" width="102" height="17" rx="8" fill="url(#topLight)"/>
+          <rect x="116" y="${top - 13}" width="88" height="17" rx="8" fill="url(#topLight)"/>
         </g>
 
         <g class="body">
           <!-- stainless side column and the dark back of the jar bay -->
-          <rect x="102" y="176" width="96" height="74" fill="url(#cavity)"/>
-          <rect x="196" y="176" width="28" height="76" fill="url(#steelDim)"/>
-          <rect x="196" y="176" width="28" height="18" fill="url(#ao)"/>
-          <!-- head: buttons, badge, dose knob -->
+          <rect x="114" y="176" width="72" height="74" fill="url(#cavity)"/>
+          <rect x="184" y="176" width="26" height="76" fill="url(#steelDim)"/>
+          <rect x="184" y="176" width="26" height="18" fill="url(#ao)"/>
+          <!-- head: two buttons and the badge; the coarseness knob is on the
+               right side, only its edge shows from the front -->
+          <rect x="208.5" y="143" width="3.5" height="14" rx="1.5" fill="url(#chromeDim)"/>
           <g filter="url(#soft)"><path d="${head}" fill="url(#chrome)"/></g>
           <path d="${head}" fill="url(#headLight)"/>
-          <path d="M103,136 C103,124 110,118 122,118 H198 C210,118 217,124 217,136" class="highlight"/>
-          <rect x="98" y="174" width="124" height="7" rx="2" fill="url(#chromeDim)"/>
-          ${[108, 128]
-            .map(
-              (x) => `<rect x="${x}" y="124" width="13" height="8" rx="3" class="key ${m.grinding ? "start on" : ""}"/>`
-            )
-            .join("")}
-          ${
-            mini
-              ? ""
-              : `<ellipse cx="134" cy="152" rx="24" ry="7.5" fill="url(#recess)" stroke="url(#chrome)" stroke-width="1.3"/>
-                 <text x="134" y="154.6" class="badge-text small">De'Longhi</text>`
-          }
+          <path d="M116,136 C116,125 122,118 132,118 H188 C198,118 204,125 204,136" class="highlight"/>
+          <rect x="112" y="174" width="96" height="7" rx="2" fill="url(#chromeDim)"/>
           <g data-entity="${m.ids.grinder_last_beans || ""}" class="controls">
-            ${Array.from({ length: 9 }, (_, i) => {
-              const a = ((-200 + i * 30) * Math.PI) / 180;
-              return `<circle cx="${(198 + Math.cos(a) * 13.5).toFixed(1)}" cy="${(150 + Math.sin(a) * 13.5).toFixed(1)}" r="0.8" class="dial-dot"/>`;
-            }).join("")}
-            <circle cx="198" cy="150" r="10" fill="url(#chromeDim)"/>
-            <circle cx="198" cy="150" r="7" fill="url(#chromeBall)"/>
-            <line x1="198" y1="150" x2="${m.lastDose ? (198 + 6 * Math.cos(((-200 + clamp(m.lastDose / 20) * 240) * Math.PI) / 180)).toFixed(1) : 192}" y2="${m.lastDose ? (150 + 6 * Math.sin(((-200 + clamp(m.lastDose / 20) * 240) * Math.PI) / 180)).toFixed(1) : 148}" class="dial-mark"/>
+            ${[119, 137]
+              .map(
+                (x) => `<rect x="${x}" y="124" width="12" height="7.5" rx="3" class="key ${m.grinding ? "start on" : ""}"/>`
+              )
+              .join("")}
+            ${
+              mini
+                ? ""
+                : `<ellipse cx="160" cy="152" rx="26" ry="7.5" fill="url(#recess)" stroke="url(#chrome)" stroke-width="1.2"/>
+                   <text x="160" y="154.4" class="badge-text small">De'Longhi</text>`
+            }
           </g>
-          <rect x="140" y="181" width="16" height="7" rx="2" fill="url(#plastic)"/>
+          <rect x="152" y="181" width="16" height="7" rx="2" fill="url(#plastic)"/>
         </g>
 
-        <!-- ground coffee jar: smoked, black handle on the left -->
+        <!-- ground coffee container: smoked, no handle -->
         <g class="grounds">${grounds}</g>
         <g class="basket" data-entity="${m.ids.grinder_last_run || ""}">
-          <path d="M108,204 h-8 a9,9 0 0 0 -9,9 v14 a9,9 0 0 0 9,9 h8" class="jar-handle-edge"/>
-          <path d="M108,204 h-8 a9,9 0 0 0 -9,9 v14 a9,9 0 0 0 9,9 h8" class="jar-handle"/>
           ${
             showGrounds
-              ? `<g clip-path="url(#jarClip)"><rect x="104" y="${m.grinding ? 238 : 228}" width="90" height="24" class="${
+              ? `<g clip-path="url(#jarClip)"><rect x="116" y="${m.grinding ? 238 : 228}" width="68" height="24" class="${
                   m.grinding ? "pile growing" : "pile"
                 }"/></g>`
               : ""
           }
           <path d="${jar}" fill="url(#smokeJar)"/>
           <path d="${jar}" class="jar-edge"/>
-          <rect x="106" y="190" width="82" height="8" rx="3" fill="url(#plastic)"/>
-          <rect x="112" y="206" width="2.6" height="30" rx="1.3" class="glint"/>
-          ${[214, 224, 234].map((y) => `<line x1="180" x2="185" y1="${y}" y2="${y}" class="tick"/>`).join("")}
+          <rect x="118" y="190" width="64" height="8" rx="3" fill="url(#plastic)"/>
+          <rect x="124" y="206" width="2.4" height="30" rx="1.2" class="glint"/>
+          ${[214, 224, 234].map((y) => `<line x1="172" x2="177" y1="${y}" y2="${y}" class="tick"/>`).join("")}
         </g>
 
         <!-- base: black plinth with chrome lip and power switch -->
-        <g filter="url(#soft)"><rect x="92" y="248" width="138" height="28" rx="13" fill="url(#plastic)"/></g>
-        <rect x="100" y="246" width="122" height="5" rx="2.5" fill="url(#chromeDim)"/>
-        <g class="rocker"><rect x="205" y="257" width="11" height="12" rx="2.5"/><circle cx="210.5" cy="263" r="2.2"/></g>
+        <g filter="url(#soft)"><rect x="106" y="248" width="112" height="28" rx="13" fill="url(#plastic)"/></g>
+        <rect x="112" y="246" width="100" height="5" rx="2.5" fill="url(#chromeDim)"/>
+        <g class="rocker"><rect x="197" y="257" width="11" height="12" rx="2.5"/><circle cx="202.5" cy="263" r="2.2"/></g>
       </svg>`;
   }
 }
@@ -1121,11 +1114,7 @@ const STYLE = `
   .grinder.running .body { animation: shake 0.12s linear infinite; }
   @keyframes jitter { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0.5px, 0.7px); } }
   @keyframes shake { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(0.5px); } }
-  .dial-dot { fill: rgba(30, 33, 37, 0.75); }
-  .dial-mark { stroke: #2a2e34; stroke-width: 1.6; stroke-linecap: round; }
   .badge-text.small { font-size: 7px; }
-  .jar-handle-edge { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-width: 7.6; stroke-linecap: round; }
-  .jar-handle { fill: none; stroke: #111214; stroke-width: 6; stroke-linecap: round; }
   .jar-edge { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; }
   .key { fill: #22252a; stroke: rgba(255, 255, 255, 0.2); stroke-width: 0.6; }
   .key.start.on { fill: #ff9a3c; stroke: #ffbe7a; }
