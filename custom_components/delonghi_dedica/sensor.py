@@ -4,14 +4,21 @@ from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower, UnitOfTime
+from homeassistant.const import (
+    EntityCategory,
+    UnitOfEnergy,
+    UnitOfMass,
+    UnitOfPower,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_POWER_SWITCH, DOMAIN
 from .entity import CoffeeCycleEntity, GrinderEntity
 from .grinder import GrinderTracker
+from .parameters import PARAMS
 from .tracker import CoffeeCycleTracker
 
 
@@ -48,6 +55,9 @@ async def async_setup_entry(
             GrinderLastEnergySensor(grinder),
             GrinderTodaySensor(grinder),
             GrinderTotalSensor(grinder),
+            BeanEstimateSensor(grinder, "beans_used", "Estimated beans used"),
+            BeanEstimateSensor(grinder, "beans_remaining", "Estimated beans remaining"),
+            BeanEstimateSensor(grinder, "last_beans", "Last estimated dose"),
         ]
     )
 
@@ -74,6 +84,11 @@ class StateSensor(_CoffeeSensor):
         if self.tracker.in_cooldown:
             return "cooldown"
         return "idle"
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        # For the card: the switch the machine hangs on (power toggle)
+        return {"power_switch": self.tracker.config_entry.data.get(CONF_POWER_SWITCH)}
 
 
 class LastClassificationSensor(_CoffeeSensor):
@@ -368,7 +383,10 @@ class WaterEstimateSensor(_CoffeeSensor):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return {"estimated": True, "updates": "after_completed_cycle"}
+        attrs = {"estimated": True, "updates": "after_completed_cycle"}
+        if self._key == "tank_remaining":
+            attrs["capacity_ml"] = PARAMS["tank_capacity_ml"]
+        return attrs
 
 
 MAINTENANCE_SENSORS = {
@@ -424,3 +442,49 @@ class MaintenanceSensor(_CoffeeSensor):
             "pump_tracking_started_at": h.pump_tracking_started_at,
             "pump_time_is_partial": True,
         }
+
+
+class BeanEstimateSensor(_GrinderSensor):
+    """Bean estimates from grind time, updated after each completed grind."""
+
+    _attr_native_unit_of_measurement = UnitOfMass.GRAMS
+    _attr_device_class = SensorDeviceClass.WEIGHT
+    _attr_icon = "mdi:seed-outline"
+
+    def __init__(self, tracker: GrinderTracker, key: str, name: str) -> None:
+        super().__init__(tracker, key, name)
+        self._key = key
+        self._attr_state_class = (
+            SensorStateClass.TOTAL_INCREASING
+            if key == "beans_used"
+            else SensorStateClass.MEASUREMENT
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        value = {
+            "beans_used": self.tracker.beans_used_g,
+            "beans_remaining": self.tracker.beans_remaining_g,
+            "last_beans": self.tracker.last_beans_g,
+        }[self._key]
+        return round(value, 1) if value is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        attrs = {"estimated": True, "updates": "after_completed_grind"}
+        if self._key == "beans_remaining":
+            t = self.tracker
+            remaining = t.beans_remaining_g
+            attrs.update(
+                {
+                    "capacity_g": t.bean_hopper_capacity_g,
+                    "percent": round(100 * remaining / t.bean_hopper_capacity_g)
+                    if remaining is not None and t.bean_hopper_capacity_g
+                    else None,
+                    "grinds_remaining": t.grinds_remaining,
+                    "last_refill_at": t.last_bean_refill_at.isoformat()
+                    if t.last_bean_refill_at
+                    else None,
+                }
+            )
+        return attrs

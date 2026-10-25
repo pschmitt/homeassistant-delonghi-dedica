@@ -5,6 +5,11 @@
     "@pschmitt"
   ],
   "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "lovelace"
+  ],
   "documentation": "https://github.com/pschmitt/homeassistant-delonghi-dedica",
   "integration_type": "device",
   "iot_class": "local_push",
@@ -12,5 +17,5 @@
   "loggers": [
     "custom_components.delonghi_dedica"
   ],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

@@ -12,7 +12,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_POWER_SWITCH, DEFAULT_PREHEAT_DELAY_SECONDS, DOMAIN
-from .entity import CoffeeCycleEntity
+from .entity import CoffeeCycleEntity, GrinderEntity
+from .grinder import GrinderTracker
 from .tracker import CoffeeCycleTracker
 
 
@@ -23,6 +24,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up De'Longhi Dedica buttons."""
     tracker: CoffeeCycleTracker = hass.data[DOMAIN][entry.entry_id]
+    grinder: GrinderTracker = hass.data[DOMAIN][f"{entry.entry_id}_grinder"]
     async_add_entities(
         [
             ResetTodayButton(tracker),
@@ -30,6 +32,7 @@ async def async_setup_entry(
             TankRefilledButton(tracker),
             MaintenanceButton(tracker, "descaling_completed", "Descaling completed"),
             MaintenanceButton(tracker, "descale_warning_seen", "Descale warning seen"),
+            BeansRefilledButton(grinder),
         ]
     )
 
@@ -120,3 +123,18 @@ class MaintenanceButton(CoffeeCycleEntity, ButtonEntity):
         else:
             self.tracker.maintenance.mark_warning(dt_util.utcnow())
         self.tracker._async_notify()
+
+
+class BeansRefilledButton(GrinderEntity, ButtonEntity):
+    """Mark a confirmed full bean hopper."""
+
+    _attr_name = "Beans refilled"
+    _attr_translation_key = "beans_refilled"
+    _attr_icon = "mdi:seed-plus-outline"
+
+    def __init__(self, tracker: GrinderTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_grinder_beans_refilled"
+
+    async def async_press(self) -> None:
+        self.tracker.mark_beans_refilled()

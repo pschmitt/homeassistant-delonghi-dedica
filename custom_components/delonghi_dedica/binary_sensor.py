@@ -31,6 +31,7 @@ async def async_setup_entry(
             DescalingSuspectedBinarySensor(tracker),
             WaterLowBinarySensor(tracker),
             GrinderGrindingBinarySensor(grinder),
+            BeansLowBinarySensor(grinder),
         ]
     )
 
@@ -60,6 +61,12 @@ class GrinderGrindingBinarySensor(GrinderEntity, RestoreEntity, BinarySensorEnti
                 today=attrs.get("today"),
                 last_result=_restore_grind(attrs),
             )
+            self.tracker.beans_used_g = float(attrs.get("beans_used_g", 0))
+            self.tracker.beans_since_refill_g = float(attrs.get("beans_since_refill_g", 0))
+            self.tracker.last_beans_g = attrs.get("last_beans_g")
+            self.tracker.last_bean_refill_at = dt_util.parse_datetime(
+                attrs.get("last_bean_refill_at") or ""
+            )
         await super().async_added_to_hass()
 
     @property
@@ -73,6 +80,12 @@ class GrinderGrindingBinarySensor(GrinderEntity, RestoreEntity, BinarySensorEnti
             "grinds_today": t.grinds_today,
             "total_grinds": t.total_grinds,
             "today": t.today.isoformat(),
+            "beans_used_g": t.beans_used_g,
+            "beans_since_refill_g": t.beans_since_refill_g,
+            "last_beans_g": t.last_beans_g,
+            "last_bean_refill_at": t.last_bean_refill_at.isoformat()
+            if t.last_bean_refill_at
+            else None,
         }
         r = t.last_result
         if r is not None:
@@ -343,4 +356,33 @@ class WaterLowBinarySensor(CoffeeCycleEntity, BinarySensorEntity):
             "estimated": True,
             "tank_remaining_ml": round(remaining, 1) if remaining is not None else None,
             "threshold_ml": self.tracker.low_water_threshold_ml,
+        }
+
+
+class BeansLowBinarySensor(GrinderEntity, BinarySensorEntity):
+    """Estimated hopper level at or below the low-beans threshold.
+
+    Unknown until the first confirmed refill (no hopper baseline yet).
+    """
+
+    _attr_name = "Beans low"
+    _attr_translation_key = "beans_low"
+    _attr_icon = "mdi:seed-off-outline"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, tracker: GrinderTracker) -> None:
+        super().__init__(tracker)
+        self._attr_unique_id = f"{tracker.config_entry.entry_id}_grinder_beans_low"
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.tracker.beans_low
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        remaining = self.tracker.beans_remaining_g
+        return {
+            "estimated": True,
+            "beans_remaining_g": round(remaining, 1) if remaining is not None else None,
+            "threshold_g": self.tracker.low_beans_threshold_g,
         }

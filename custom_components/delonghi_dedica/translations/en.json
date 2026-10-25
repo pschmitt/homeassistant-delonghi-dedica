@@ -65,6 +65,9 @@
       },
       "descale_warning_seen": {
         "name": "Descale warning seen"
+      },
+      "beans_refilled": {
+        "name": "Beans refilled"
       }
     },
     "binary_sensor": {
@@ -82,6 +85,9 @@
       },
       "water_low": {
         "name": "Water low"
+      },
+      "beans_low": {
+        "name": "Beans low"
       }
     },
     "event": {
@@ -178,6 +184,15 @@
       },
       "next_descaling": {
         "name": "Estimated next descale warning"
+      },
+      "grinder_beans_used": {
+        "name": "Estimated beans used"
+      },
+      "grinder_beans_remaining": {
+        "name": "Estimated beans remaining"
+      },
+      "grinder_last_beans": {
+        "name": "Last estimated dose"
       }
     },
     "number": {
@@ -186,6 +201,15 @@
       },
       "low_water_threshold": {
         "name": "Low water threshold"
+      },
+      "grinder_grind_rate": {
+        "name": "Grind rate"
+      },
+      "grinder_hopper_capacity": {
+        "name": "Bean hopper capacity"
+      },
+      "grinder_low_beans_threshold": {
+        "name": "Low beans threshold"
       }
     }
   },

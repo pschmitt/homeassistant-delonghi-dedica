@@ -131,6 +131,14 @@ grind_idle_w: 10.0
 grind_start_confirm_seconds: 1.0
 grind_idle_confirm_seconds: 3.0
 grind_min_duration_seconds: 0.5
+# Bean accounting (estimate): beans ground = grind duration x rate. The KG520.M
+# grinds dose by time (the cup setting), so a rate tracks dose changes. 1 g/s is
+# a first guess (a ~13 s double ~= 13 g); calibrate it from the hopper like the
+# water rate. Defaults only: the "Grind rate", "Bean hopper capacity" and "Low
+# beans threshold" number entities override them at runtime.
+grind_beans_g_per_second: 1.0
+bean_hopper_capacity_g: 350.0
+low_beans_threshold_g: 50.0
 
 # --- legacy signature-band params (no longer drive the verdict; kept for diagnostics) ---
 signature_min_w: 30.0

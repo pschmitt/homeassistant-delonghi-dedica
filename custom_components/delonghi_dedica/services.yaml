@@ -65,3 +65,36 @@ set_water_counters:
           max: 1000000
           unit_of_measurement: mL
           mode: box
+
+set_bean_counters:
+  name: Set bean counters
+  description: >-
+    Overwrite the grinder's bean estimates, e.g. after a partial refill or
+    weighing the hopper. Fields left out are kept.
+  fields:
+    entry_id:
+      name: Entry ID
+      description: Optional De'Longhi Dedica config entry ID. If omitted, all entries are updated.
+      required: false
+      selector:
+        text:
+    beans_remaining_g:
+      name: Beans remaining
+      description: Beans in the hopper now (g).
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 2000
+          unit_of_measurement: g
+          mode: box
+    beans_used_g:
+      name: Total beans used
+      description: Cumulative estimated beans ground (g).
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          unit_of_measurement: g
+          mode: box

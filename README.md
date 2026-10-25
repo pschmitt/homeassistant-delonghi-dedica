@@ -240,6 +240,76 @@ duration is recorded for info only and never gates detection** — it's configur
 on the grinder itself. Grinder thresholds (`grind_start_w`, `grind_idle_w`, …) are
 also in `parameters.yaml`.
 
+### Bean estimate
+
+Beans ground are estimated as grind duration × **Grind rate** (default 1.0 g/s:
+the KG520.M doses by time, so a ~13 s double is ~13 g). Like the water tank,
+the hopper level is only known once you confirm a fill:
+
+- **Beans refilled** (button): the hopper is full (**Bean hopper capacity**,
+  default 350 g, the KG520.M's).
+- `delonghi_dedica.set_bean_counters` with `beans_remaining_g`: after a partial
+  refill or weighing what's left. `beans_used_g` overwrites the running total.
+- **Estimated beans remaining** (with `percent` and `grinds_remaining` at the
+  last dose), **Estimated beans used** (total), **Last estimated dose**.
+- **Beans low** turns on at or below **Low beans threshold** (default 50 g).
+
+Calibrate the rate the same way as the water: when you refill, compare what
+was actually used with the estimate and scale **Grind rate** by actual /
+estimated. The three numbers are config entities on the grinder device and
+survive restarts.
+
+## Cards
+
+The integration ships two Lovelace cards and registers them as a dashboard
+resource itself: nothing to install.
+
+```yaml
+type: custom:delonghi-dedica-card   # the espresso machine
+type: custom:delonghi-grinder-card  # the grinder
+```
+
+Three variants each:
+
+**`full`** (default): the machine drawn from its sensors. Espresso machine:
+panel LEDs (steady when heated up, blinking while heating), the coffee stream
+and a filling cup while brewing, a steaming cup for a while after, the water
+tank at its estimated level (red when low), an orange LED when a descale is
+due. Grinder: the hopper filled to the bean level (red edge when low), the
+dose on the display, the grinder shaking and grounds falling while grinding.
+Under the drawing: today, total, water / beans left, last brew / grind.
+
+![Espresso machine card](docs/images/card-machine.png)
+![Grinder card](docs/images/card-grinder.png)
+
+**`compact`**: one row with a mini drawing, the status and pills, for popups.
+
+![Espresso machine card, compact](docs/images/card-machine-compact.png)
+![Grinder card, compact](docs/images/card-grinder-compact.png)
+
+**`tile`**: looks like a native/mushroom tile and follows their theme
+variables. The badge is a cup filled to the water tank level (steaming when
+hot) or the hopper filled to the bean level; red when water or beans are low.
+
+![Espresso machine card, tile](docs/images/card-machine-tile.png)
+![Grinder card, tile](docs/images/card-grinder-tile.png)
+
+*(Screenshots: example states.)*
+
+| Option | Default | |
+|---|---|---|
+| `device` | the integration's machine / grinder device | Which device |
+| `title` | device name | |
+| `variant` | `full` | `full`, `compact` or `tile` |
+| `show_header` | `true` | Full: title, chips and buttons |
+| `show_chips` | `true` | Status chips (full) / pills (compact) |
+| `show_stats` | `true` | Full: the numbers under the drawing |
+| `show_buttons` | `true` | Power (the configured power switch), force preheat (full) and tank / beans refilled. Refilled asks for a second tap |
+| `hold_action` | none | Long press, like native cards: `navigate` (`navigation_path`), `more-info` (`entity`), `url` (`url_path`), `none` |
+
+Tap a part of the drawing, a chip or a number for its entity. All options are
+in the card editor as well.
+
 ## Service
 
 `delonghi_dedica.reset_counters` resets counters for all entries, or for a single

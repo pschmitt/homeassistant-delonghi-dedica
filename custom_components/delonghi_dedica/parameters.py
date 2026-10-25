@@ -69,6 +69,9 @@ _FALLBACK: dict[str, float | int] = {
     "grind_start_confirm_seconds": 1.0,
     "grind_idle_confirm_seconds": 3.0,
     "grind_min_duration_seconds": 0.5,
+    "grind_beans_g_per_second": 1.0,
+    "bean_hopper_capacity_g": 350.0,
+    "low_beans_threshold_g": 50.0,
     # legacy signature band
     "signature_min_w": 30.0,
     "signature_max_w": 300.0,

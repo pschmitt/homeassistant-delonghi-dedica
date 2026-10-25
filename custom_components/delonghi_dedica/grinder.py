@@ -49,6 +49,17 @@ class GrinderTracker:
         self.total_grinds = 0
         self.today = dt_util.now().date()
 
+        # Bean accounting: estimates from grind time, the hopper level is only
+        # known after a confirmed refill (like the water tank).
+        self.beans_used_g = 0.0
+        self.beans_since_refill_g = 0.0
+        self.last_beans_g: float | None = None
+        self.last_bean_refill_at: datetime | None = None
+        # Runtime-adjustable via number entities (restored there); PARAMS are defaults.
+        self.grind_beans_g_per_second = float(PARAMS["grind_beans_g_per_second"])
+        self.bean_hopper_capacity_g = float(PARAMS["bean_hopper_capacity_g"])
+        self.low_beans_threshold_g = float(PARAMS["low_beans_threshold_g"])
+
         self.current_power_w: float | None = None
         self._start_energy_kwh: float | None = None
 
@@ -92,6 +103,52 @@ class GrinderTracker:
     @property
     def _min_duration_s(self) -> float:
         return float(PARAMS["grind_min_duration_seconds"])
+
+    # --- bean accounting ---
+
+    @property
+    def beans_remaining_g(self) -> float | None:
+        if self.last_bean_refill_at is None:
+            return None
+        return max(0.0, self.bean_hopper_capacity_g - self.beans_since_refill_g)
+
+    @property
+    def beans_low(self) -> bool | None:
+        remaining = self.beans_remaining_g
+        if remaining is None:
+            return None
+        return remaining <= self.low_beans_threshold_g
+
+    @property
+    def grinds_remaining(self) -> int | None:
+        """Grinds left at the last grind's dose."""
+        remaining = self.beans_remaining_g
+        if remaining is None or not self.last_beans_g:
+            return None
+        return int(remaining // self.last_beans_g)
+
+    @callback
+    def mark_beans_refilled(self) -> None:
+        """User confirms a full hopper; never inferred from power."""
+        self.last_bean_refill_at = dt_util.utcnow()
+        self.beans_since_refill_g = 0.0
+        self._async_notify()
+
+    @callback
+    def set_bean_counters(
+        self,
+        *,
+        beans_used_g: float | None = None,
+        beans_remaining_g: float | None = None,
+    ) -> None:
+        """Overwrite bean accounting, e.g. after a partial refill or weighing."""
+        if beans_used_g is not None:
+            self.beans_used_g = beans_used_g
+        if beans_remaining_g is not None:
+            if self.last_bean_refill_at is None:
+                self.last_bean_refill_at = dt_util.utcnow()
+            self.beans_since_refill_g = max(0.0, self.bean_hopper_capacity_g - beans_remaining_g)
+        self._async_notify()
 
     # --- listeners ---
 
@@ -215,6 +272,9 @@ class GrinderTracker:
             duration_s=duration_s,
             energy_wh=self._energy_delta_wh(),
         )
+        self.last_beans_g = duration_s * self.grind_beans_g_per_second
+        self.beans_used_g += self.last_beans_g
+        self.beans_since_refill_g += self.last_beans_g
         self._roll_today()
         self.grinds_today += 1
         self.total_grinds += 1
