@@ -809,7 +809,7 @@ class GrinderCard extends DedicaBaseCard {
     const hopperClass = m.low ? "hopper low" : m.beans === undefined ? "hopper unknown" : "hopper";
     const hopper = `M120,${top} h80 v${bottom - top - 10} a10,10 0 0 1 -10,10 h-60 a10,10 0 0 1 -10,-10z`;
     const head = "M110,176 V136 C110,121 118,112 132,112 H188 C202,112 210,121 210,136 V176z";
-    const jar = "M120,196 h60 v44 a8,8 0 0 1 -8,8 h-44 a8,8 0 0 1 -8,-8z";
+    const jar = "M113,196 h94 v44 a8,8 0 0 1 -8,8 h-78 a8,8 0 0 1 -8,-8z";
     return `
       <svg viewBox="${mini ? "64 8 192 272" : "0 0 320 290"}" role="img" aria-label="Coffee grinder"
            class="grinder ${m.grinding ? "running" : ""}">
@@ -864,10 +864,8 @@ class GrinderCard extends DedicaBaseCard {
         </g>
 
         <g class="body">
-          <!-- stainless side column and the dark back of the jar bay -->
-          <rect x="114" y="176" width="72" height="74" fill="url(#cavity)"/>
-          <rect x="184" y="176" width="26" height="76" fill="url(#steelDim)"/>
-          <rect x="184" y="176" width="26" height="18" fill="url(#ao)"/>
+          <!-- the dark bay under the head, filled by the container -->
+          <rect x="112" y="176" width="96" height="74" fill="url(#cavity)"/>
           <!-- head: two buttons and the badge; the coarseness knob is on the
                right side, only its edge shows from the front -->
           <rect x="208.5" y="143" width="3.5" height="14" rx="1.5" fill="url(#chromeDim)"/>
@@ -891,27 +889,26 @@ class GrinderCard extends DedicaBaseCard {
           <rect x="152" y="181" width="16" height="7" rx="2" fill="url(#plastic)"/>
         </g>
 
-        <!-- ground coffee container: smoked, no handle -->
+        <!-- ground coffee container: smoked, as wide as the bay, no handle -->
         <g class="grounds">${grounds}</g>
         <g class="basket" data-entity="${m.ids.grinder_last_run || ""}">
           ${
             showGrounds
-              ? `<g clip-path="url(#jarClip)"><rect x="116" y="${m.grinding ? 238 : 228}" width="68" height="24" class="${
+              ? `<g clip-path="url(#jarClip)"><rect x="110" y="${m.grinding ? 238 : 228}" width="100" height="24" class="${
                   m.grinding ? "pile growing" : "pile"
                 }"/></g>`
               : ""
           }
           <path d="${jar}" fill="url(#smokeJar)"/>
           <path d="${jar}" class="jar-edge"/>
-          <rect x="118" y="190" width="64" height="8" rx="3" fill="url(#plastic)"/>
-          <rect x="124" y="206" width="2.4" height="30" rx="1.2" class="glint"/>
-          ${[214, 224, 234].map((y) => `<line x1="172" x2="177" y1="${y}" y2="${y}" class="tick"/>`).join("")}
+          <rect x="111" y="190" width="98" height="8" rx="3" fill="url(#plastic)"/>
+          <rect x="118" y="206" width="2.4" height="30" rx="1.2" class="glint"/>
+          ${[214, 224, 234].map((y) => `<line x1="196" x2="201" y1="${y}" y2="${y}" class="tick"/>`).join("")}
         </g>
 
-        <!-- base: black plinth with chrome lip and power switch -->
+        <!-- base: black plinth with chrome lip -->
         <g filter="url(#soft)"><rect x="106" y="248" width="112" height="28" rx="13" fill="url(#plastic)"/></g>
         <rect x="112" y="246" width="100" height="5" rx="2.5" fill="url(#chromeDim)"/>
-        <g class="rocker"><rect x="197" y="257" width="11" height="12" rx="2.5"/><circle cx="202.5" cy="263" r="2.2"/></g>
       </svg>`;
   }
 }
