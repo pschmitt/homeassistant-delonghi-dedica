@@ -275,8 +275,9 @@ Three variants each:
 panel LEDs (steady when heated up, blinking while heating), the coffee stream
 and a filling cup while brewing, a steaming cup for a while after, the water
 tank at its estimated level (red when low), an orange LED when a descale is
-due. Grinder: the hopper filled to the bean level (red edge when low), the
-dose on the display, the grinder shaking and grounds falling while grinding.
+due. Grinder: the clear hopper filled to the bean level (red edge when low),
+the dose knob pointing at the last dose, the buttons lit, the grinder shaking
+and grounds falling into the jar while grinding.
 Under the drawing: today, total, water / beans left, last brew / grind.
 
 ![Espresso machine card](docs/images/card-machine.png)
@@ -289,7 +290,8 @@ Under the drawing: today, total, water / beans left, last brew / grind.
 
 **`tile`**: looks like a native/mushroom tile and follows their theme
 variables. The badge is a cup filled to the water tank level (steaming when
-hot) or the hopper filled to the bean level; red when water or beans are low.
+hot) or the grinder with its hopper filled to the bean level; red when water
+or beans are low.
 
 ![Espresso machine card, tile](docs/images/card-machine-tile.png)
 ![Grinder card, tile](docs/images/card-grinder-tile.png)
