@@ -1,5 +1,7 @@
 # Home Assistant De'Longhi Dedica
 
+[![Open this integration in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pschmitt&repository=homeassistant-delonghi-dedica&category=integration)
+
 Detects coffee-machine cycles — **brew** vs **heat-up / steam** vs **flush / hot
 water** — from a single power sensor. Built and tuned for a **De'Longhi Dedica**
 (thermoblock, ~1300 W), where brewing, steaming, warm-up and reheat pulses all
@@ -11,6 +13,13 @@ from most plugs is too coarse to resolve the cycle shape.
 
 It also detects the **coffee grinder** as a separate device — and that part needs
 none of the fancy hardware below (see [Grinder](#coffee-grinder)).
+
+## Installation
+
+For Home Assistant 2026.11 and later, use the Marketplace badge to add this
+repository as a custom repository and install the integration. For older
+versions, add `https://github.com/pschmitt/homeassistant-delonghi-dedica` to
+HACS as an **Integration**, install it, and restart Home Assistant.
 
 ## Supported devices
 
