@@ -22,6 +22,9 @@
  * as a dashboard resource: nothing to install.
  */
 
+// Inline SVG: the U+23FB power glyph is missing from Android system fonts.
+const POWER_ICON = `<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M7.05 6.05a7 7 0 1 0 9.9 0"/></svg>`;
+
 const PLATFORM = "delonghi_dedica";
 
 const MACHINE_KEYS = [
@@ -454,7 +457,7 @@ class DedicaCard extends DedicaBaseCard {
   _buttonList(m, full) {
     const list = [];
     if (m.powerSwitch) {
-      list.push(["toggle", "⏻", m.off ? "Turn on" : "Turn off", m.powerSwitch, m.off ? "" : "lit"]);
+      list.push(["toggle", POWER_ICON, m.off ? "Turn on" : "Turn off", m.powerSwitch, m.off ? "" : "lit"]);
     }
     if (full) list.push(["press", "🔥", "Force preheat", m.ids.force_preheat]);
     list.push(["press:refill", "💧", "Tank refilled", m.ids.tank_refilled, m.waterLow ? "warn" : ""]);
@@ -1026,6 +1029,7 @@ const STYLE = `
     width: 32px; height: 32px; cursor: pointer; font-size: 15px; flex: 0 0 auto;
     color: var(--primary-text-color); padding: 0;
   }
+  .toggle .btn-icon { width: 17px; height: 17px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
   .toggle.lit { color: #66bb6a; box-shadow: inset 0 0 0 1.5px rgba(102, 187, 106, 0.6); }
   .toggle.warn { box-shadow: inset 0 0 0 1.5px #ff5252; }
   .toggle.armed { background: #ff9a3c; color: #000; font-size: 12px; font-weight: 700; }
