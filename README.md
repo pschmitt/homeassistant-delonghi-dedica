@@ -47,6 +47,25 @@ type: custom:delonghi-dedica-card
 | [Grinder and cards](docs/grinder-and-cards.md) | Bean estimates, controls and dashboard variants |
 | [Power traces](docs/power-traces/README.md) | Recorded power-cycle analysis |
 
+## Nix
+
+The flake packages the integration for NixOS. Add it to
+`services.home-assistant.customComponents`:
+
+```nix
+{
+  inputs.delonghi-dedica.url = "github:pschmitt/homeassistant-delonghi-dedica";
+
+  # in a NixOS module
+  services.home-assistant.customComponents = [
+    inputs.delonghi-dedica.packages.${pkgs.stdenv.hostPlatform.system}.delonghi_dedica
+  ];
+}
+```
+
+Or apply `inputs.delonghi-dedica.overlays.default` and use
+`pkgs.home-assistant-custom-components.delonghi_dedica`.
+
 ## License
 
 The project metadata declares GPL-3.0-or-later for code, but the current
